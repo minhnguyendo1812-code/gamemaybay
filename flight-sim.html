@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mô phỏng lái máy bay</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Arial,sans-serif;color:#fff}
+#top{position:fixed;top:0;left:0;padding:6px 26px 6px 12px;background:linear-gradient(90deg,#1a5fb4,#2a7de1);font-style:italic;font-weight:bold;font-size:16px;clip-path:polygon(0 0,100% 0,92% 100%,0 100%);z-index:4}
+#msg{position:fixed;top:36%;left:0;right:0;text-align:center;font-size:18px;font-weight:bold;text-shadow:0 0 6px #000,0 0 3px #000;z-index:4;pointer-events:none}
+#hud{position:fixed;top:6px;right:10px;font-size:12px;text-shadow:0 0 4px #000;z-index:4;text-align:right}
+#help{position:fixed;inset:0 0 40% 0;display:flex;align-items:center;justify-content:center;z-index:6;background:rgba(0,0,0,.55);padding:14px;font-size:12px;line-height:1.4;overflow:auto}
+#help div{max-width:560px}
+#panel{--s:min(10.5vw,26vh,85px);position:fixed;left:0;right:0;bottom:0;height:calc(var(--s)*1.95);padding:0 1vw env(safe-area-inset-bottom);background:linear-gradient(#2d3036,#111317);border-top:3px solid #555;border-radius:14px 14px 0 0;display:flex;align-items:center;justify-content:space-around;z-index:5}
+small{font-size:calc(var(--s)*.1);display:block;text-align:center;color:#ccc;margin-top:2px}
+.col{display:flex;flex-direction:column;align-items:center;gap:calc(var(--s)*.06)}
+.row{display:flex;gap:calc(var(--s)*.12)}
+canvas.g{width:calc(var(--s)*1.1);height:calc(var(--s)*1.1)}
+#thr{width:calc(var(--s)*.85);height:calc(var(--s)*1.7);display:flex;gap:8%;background:#aaa;border-radius:8px;padding:6px}
+.trk{flex:1;background:#1b1b1b;border-radius:4px;position:relative}
+.trk i{position:absolute;left:20%;width:60%;bottom:0;height:0;background:linear-gradient(#e33,#cc2,#2c2)}
+.trk u{position:absolute;left:-35%;right:-35%;height:14%;bottom:0;background:#9a9a9a;border:2px solid #ddd;border-radius:3px}
+.rb{width:calc(var(--s)*.72);height:calc(var(--s)*.72);border-radius:50%;background:radial-gradient(#f44,#a11);border:4px solid #999;color:#fff;font-weight:bold;font-size:calc(var(--s)*.12);padding:0;line-height:1.1}
+.rb.run{box-shadow:0 0 14px #3f3}
+.sw{width:calc(var(--s)*.26);height:calc(var(--s)*.5);background:#8a8a8a;border-radius:6px;position:relative;border:2px solid #555}
+.sw::after{content:'';position:absolute;left:22%;right:22%;height:48%;top:48%;background:#e4e4e4;border-radius:4px}
+.sw.on::after{top:4%}
+.sw.big{width:calc(var(--s)*.5);height:calc(var(--s)*.85)}
+.sb{background:#b22;color:#fff;border:2px solid #888;border-radius:6px;font-weight:bold;font-size:calc(var(--s)*.1);padding:calc(var(--s)*.06) calc(var(--s)*.1)}
+.sb.g{background:#292}
+.knob{width:calc(var(--s)*.6);height:calc(var(--s)*.6);border-radius:50%;background:radial-gradient(#bbb,#444);border:3px solid #222;position:relative}
+.knob::after{content:'';position:absolute;left:46%;top:6%;width:8%;height:40%;background:#fff}
+#yoke{width:calc(var(--s)*1.55);height:calc(var(--s)*1.55);border-radius:50%;background:#050507;border:3px solid #666;position:relative}
+#yk{position:absolute;width:56%;height:56%;left:22%;top:22%;border-radius:38%;background:radial-gradient(#555,#222);border:4px solid #999}
+#ins{position:fixed;top:34px;left:6px;max-width:min(60vw,540px);background:rgba(10,20,40,.75);border-left:4px solid #4af;padding:6px 10px;font-size:13px;line-height:1.4;z-index:4;pointer-events:none;border-radius:0 8px 8px 0}
+#map{position:fixed;top:30px;right:8px;width:min(19vh,22vw,200px);height:min(19vh,22vw,200px);border:2px solid #fff;border-radius:8px;z-index:4;opacity:.93}
+#map.big{width:min(66vh,66vw);height:min(66vh,66vw);z-index:7}
+#panel{transition:transform .25s}
+:root{--s:min(10.5vw,26vh,85px)}
+textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
+#acts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(min(10.5vw,26vh,85px)*1.95 + 40px);display:flex;gap:8px;z-index:6}
+body.nopanel #acts{bottom:50px}
+body.gnd #acts{bottom:16px}
+body.gnd #panel,body.gnd #ptog,body.gnd #rud{display:none}
+body.gnd #joy{bottom:14px}
+#savebtn{position:fixed;top:3px;left:274px;z-index:5;background:rgba(0,0,0,.45);border:1px solid #888;color:#fff;border-radius:6px;font-size:14px;padding:2px 8px}
+#mute{position:fixed;top:3px;left:232px;z-index:5;background:rgba(0,0,0,.45);border:1px solid #888;color:#fff;border-radius:6px;font-size:14px;padding:2px 8px}
+#mbar{display:none;position:fixed;right:8px;top:calc(34px + min(66vh,66vw));gap:6px;align-items:center;z-index:8;flex-wrap:wrap;max-width:min(66vh,66vw);font-size:11px;text-shadow:0 0 3px #000}
+#ptog{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(min(10.5vw,26vh,85px)*1.95 + 6px);z-index:6;background:rgba(20,25,35,.85);color:#fff;border:2px solid #888;border-radius:8px 8px 0 0;padding:4px 14px;font-size:13px;font-weight:bold}
+body.nopanel #panel{transform:translateY(110%)}
+body.nopanel #ptog{bottom:6px;border-radius:8px}
+body.nopanel #joy,body.nopanel #rud{bottom:14px}
+#joy{position:fixed;right:2vw;bottom:calc(min(10.5vw,26vh,85px)*1.95 + 12px);width:min(24vh,24vw,190px);height:min(24vh,24vw,190px);border-radius:50%;background:rgba(255,255,255,.15);border:3px solid rgba(255,255,255,.5);z-index:5}
+#jk{position:absolute;width:42%;height:42%;left:29%;top:29%;border-radius:50%;background:rgba(255,255,255,.55);border:3px solid #fff}
+#rud{position:fixed;left:2vw;bottom:calc(min(10.5vw,26vh,85px)*1.95 + 12px);display:flex;gap:10px;z-index:5}
+#rud button{width:min(14vh,14vw,90px);height:min(14vh,14vw,90px);border-radius:50%;background:rgba(255,255,255,.2);border:3px solid rgba(255,255,255,.55);color:#fff;font-size:22px;padding:0}
+</style></head><body>
+<div id="top">FLIGHT SIMULATOR</div>
+<div id="msg"></div>
+<div id="joy"><div id="jk"></div></div>
+<div id="rud"><button id="rl">◀</button><button id="rr">▶</button></div>
+<div id="hud"></div>
+<div id="ins"></div>
+<canvas id="map"></canvas>
+<div id="mbar"><button class="sb" id="mclose" style="font-size:12px;padding:4px 8px">✕ Đóng</button><button class="sb" id="mclr" style="font-size:12px;padding:4px 8px">Xóa điểm dừng</button><span>Chạm bản đồ để thêm điểm dừng (đánh số theo thứ tự). Chạm lại điểm để xóa.</span></div>
+<button id="mute">🔊</button>
+<button id="savebtn">💾</button>
+<div id="help"><div><b>Nhiệm vụ:</b> chở hành khách giữa các sân bay (có tháp màu cam), làm theo <b>cơ trưởng hướng dẫn</b> ở góc trên trái; xong chuyến này sang chuyến khác.<br><b>Cách chơi:</b><br>1. Bấm <b>START/STOP</b> để nổ máy → nhả <b>BRAKE</b> (gạt xuống OFF).<br>2. Kéo cần <b>THROTTLE</b> (bên trái) lên cao.<br>3. Đạt ~85 kt: kéo <b>JOYSTICK</b> (hoặc YOKE) xuống; ◀ ▶ là bánh lái đuôi để ngóc mũi → cất cánh.<br>4. Gạt <b>GEAR</b> lên khi đã bay. Hạ cánh: giảm ga, hạ GEAR, chạm đường băng nhẹ (&lt;7 m/s), bật BRAKE.<br><b>Bản đồ</b> ở giữa phía trên (chạm để phóng to): chấm vàng là sân bay đích, mũi tên đỏ là bạn. Nút <b>CONTROL TOWER</b> chỉ hướng về đường băng, núm <b>CAMERA</b> đổi góc nhìn.<br>PC: W/S ngóc-chúc, A/D nghiêng, Q/E đạp lái, R/F ga, Enter nổ máy, G càng, B phanh, C camera.<br><i>(Chạm để bắt đầu · nên xoay ngang điện thoại)</i><br><div id="hx" style="margin-top:6px"><button class="sb" id="clr" style="font-size:12px;padding:4px 8px">Xóa tiến độ</button> <button class="sb" id="getc" style="font-size:12px;padding:4px 8px">Lấy mã lưu</button> <button class="sb" id="setc" style="font-size:12px;padding:4px 8px">Nạp mã</button><br><textarea id="codebox" rows="2" style="width:100%;font-size:11px;margin-top:4px" placeholder="Dán mã tiến độ vào đây rồi bấm Nạp mã"></textarea><div style="margin-top:4px;font-size:12px">Thành phố: <button class="sb qb" data-q="0" style="font-size:12px;padding:3px 8px">Tắt</button> <button class="sb qb" data-q="1" style="font-size:12px;padding:3px 8px">Nhẹ</button> <button class="sb qb" data-q="2" style="font-size:12px;padding:3px 8px">Đẹp</button></div><div id="stst" style="font-size:11px"></div></div></div></div>
+<button id="ptog">▼ Ẩn bảng</button>
+<div id="panel">
+ <div class="col"><div id="thr"><div class="trk"><i></i><u></u></div><div class="trk"><i></i><u></u></div></div><small>THROTTLE</small></div>
+ <div class="col"><button class="rb" id="start">START<br>STOP</button><small>ENGINE</small></div>
+ <div class="col"><canvas class="g" id="crpm"></canvas></div>
+ <div class="col"><small>LIGHTS</small><div class="row"><span class="sw on" data-l="0"></span><span class="sw" data-l="1"></span><span class="sw" data-l="2"></span></div>
+  <button class="sb" id="tower">CONTROL TOWER</button><button class="sb g" id="ez">TRỢ LÁI</button></div>
+ <div class="col"><button class="sb g" id="doors">DOORS</button><button class="sb" id="belt">SEATBELT</button></div>
+ <div class="col"><small>BRAKE</small><span class="sw big on" id="brake"></span><small>ON/OFF</small></div>
+ <div class="col"><canvas class="g" id="asi"></canvas></div>
+ <div class="col"><canvas class="g" id="adi"></canvas></div>
+ <div class="col"><canvas class="g" id="alt"></canvas></div>
+ <div class="col"><small>GEAR</small><span class="sw big on" id="gear"></span><small>ON=DOWN</small></div>
+ <div class="col"><div class="knob" id="cam"></div><small>CAMERA</small></div>
+ <div class="col"><div id="yoke"><div id="yk"></div></div></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),T=THREE,V3=T.Vector3,Q=T.Quaternion;
+const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
+R.domElement.style.cssText='position:fixed;inset:0';document.body.prepend(R.domElement);
+const S=new T.Scene();S.background=new T.Color(0x9fc7ea);S.fog=new T.Fog(0xb8d4ec,3000,22000);
+const C=new T.PerspectiveCamera(65,1,1,40000);
+function rs(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}
+addEventListener('resize',rs);rs();
+const hemi=new T.HemisphereLight(0xdfeeff,0x667755,1);S.add(hemi);
+const sun=new T.DirectionalLight(0xffffff,.8);sun.position.set(2000,3000,1000);S.add(sun);
+/* ---- thế giới ---- */
+const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+const nz=(x,z)=>Math.sin(x*.0007+1)*Math.cos(z*.0009)*.5+Math.sin(x*.0019+z*.0013)*.3+Math.sin(z*.004-x*.003)*.15+Math.cos(x*.009+z*.007)*.05+Math.sin(x*.021+z*.017)*.03+Math.cos(x*.047-z*.039)*.015+Math.sin(x*.0031+z*.0059)*.04;
+const AP=[{n:'Sân bay Hà Nội',x:0,z:0},{n:'Sân bay Đà Nẵng',x:7000,z:-9000},{n:'Sân bay TP.HCM',x:-9000,z:-5000},{n:'Sân bay Hải Phòng',x:5000,z:8000},{n:'Sân bay Cam Ranh',x:11000,z:-1000},{n:'Sân bay Phú Quốc',x:-3000,z:-12500},{n:'Sân bay Đà Lạt',x:-11500,z:4500},{n:'Sân bay Cần Thơ',x:-1000,z:12500}];
+const rx1=z=>-2500+1400*Math.sin(z*.00035)+600*Math.sin(z*.0011+1),rx2=z=>6500+1200*Math.sin(z*.0004+2)+500*Math.sin(z*.0013),rz3=x=>-3500+1000*Math.sin(x*.0004)+500*Math.sin(x*.0012+.5),LK=[[-5500,-1500,900],[2500,5000,700],[8000,5000,1000],[-3500,-7500,800],[3000,-5500,600]];
+function H(x,z){if(Math.abs(x)>15000||Math.abs(z)>15000)return -1;let f=sm(4500,9000,Math.hypot(x,z)),fa=1;for(const a of AP){const d=Math.hypot(x-a.x,z-a.z);f=Math.min(f,sm(2800,5000,d));fa=Math.min(fa,sm(2800,3600,d))}
+const b=6+(nz(x,z)+.12)*1100*f;let g=Math.max(1-sm(120,300,Math.abs(x-rx1(z))),1-sm(120,300,Math.abs(x-rx2(z))),1-sm(120,300,Math.abs(z-rz3(x))));for(const l of LK)g=Math.max(g,1-sm(l[2]*.7,l[2],Math.hypot(x-l[0],z-l[1])));return b+(-4-b)*g*fa}
+const tg=new T.PlaneGeometry(30000,30000,360,360);tg.rotateX(-Math.PI/2);
+{const p=tg.attributes.position,col=new Float32Array(p.count*3);
+for(let i=0;i<p.count;i++){const h=H(p.getX(i),p.getZ(i));p.setY(i,h);
+const c=h<3?[.76,.7,.5]:h<350?[.22+h/1500,.45-h/2500,.2]:h<700?[.42,.38,.34]:[.93,.95,.97];const nv=.9+.2*Math.sin(p.getX(i)*.013)*Math.cos(p.getZ(i)*.011);col.set([c[0]*nv,c[1]*nv,c[2]*nv],i*3)}
+tg.setAttribute('color',new T.BufferAttribute(col,3));tg.computeVertexNormals()}
+S.add(new T.Mesh(tg,new T.MeshLambertMaterial({vertexColors:true,map:(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#c8c8c8';g.fillRect(0,0,128,128);for(let i=0;i<4500;i++){const v=150+Math.random()*105|0;g.fillStyle='rgb('+v+','+v+','+v+')';g.fillRect(Math.random()*128,Math.random()*128,2+Math.random()*3,2+Math.random()*3)}const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(1500,1500);t.anisotropy=4;return t})()})));
+const water=new T.Mesh(new T.PlaneGeometry(90000,90000).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:0x2a6fa8}));S.add(water);
+// đường băng
+{const c=document.createElement('canvas');c.width=128;c.height=1024;const g=c.getContext('2d');g.fillStyle='#333';g.fillRect(0,0,128,1024);g.fillStyle='#fff';
+for(let y=60;y<1000;y+=70)g.fillRect(61,y,6,34);g.fillRect(6,0,3,1024);g.fillRect(119,0,3,1024);
+for(let i=0;i<8;i++){g.fillRect(14+i*13,8,7,40);g.fillRect(14+i*13,976,7,40)}
+const rm=new T.MeshLambertMaterial({map:new T.CanvasTexture(c)}),rg=new T.PlaneGeometry(50,1500).rotateX(-Math.PI/2),bm2=new T.MeshBasicMaterial({color:0xff8800}),tm=new T.MeshLambertMaterial({color:0xdddddd});
+for(const a of AP){const rw=new T.Mesh(rg,rm);rw.position.set(a.x,6.2,a.z);S.add(rw);const b=new T.Mesh(new T.CylinderGeometry(4,4,300,8),bm2);b.position.set(a.x+70,156,a.z);S.add(b);const tb=new T.Mesh(new T.BoxGeometry(80,20,50),tm);tb.position.set(a.x+110,16,a.z);S.add(tb)}}
+// RNG + cây
+let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+{const tr=new T.InstancedMesh(new T.ConeGeometry(7,24,5).translate(0,12,0),new T.MeshLambertMaterial({color:0x2d6a2d}),7000),m=new T.Matrix4();let n=0;
+for(let k=0;k<70000&&n<7000;k++){const x=(rnd()-.5)*28000,z=(rnd()-.5)*28000,h=H(x,z);if(h>12&&h<500&&Math.hypot(x,z)>1600){m.setPosition(x,h,z);tr.setMatrixAt(n++,m)}}
+tr.count=n;tr.frustumCulled=false;S.add(tr)}
+// thị trấn + tháp làm mát
+{const bm=new T.MeshLambertMaterial({color:0x8899aa});for(let i=0;i<0;i++){const w=30+rnd()*50,h=20+rnd()*90,b=new T.Mesh(new T.BoxGeometry(w,h,w),bm);b.position.set(700+rnd()*900,6+h/2,-2600-rnd()*900);S.add(b)}
+const cm=new T.MeshLambertMaterial({color:0xe8e8e8});for(let i=0;i<3;i++){const t=new T.Mesh(new T.CylinderGeometry(35,52,120,18),cm);t.position.set(-1300+i*130,66,-2200);S.add(t)}}
+// mây
+{const cm=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85});for(let i=0;i<60;i++){const c=new T.Mesh(new T.SphereGeometry(1,8,6),cm);c.scale.set(250+rnd()*400,60+rnd()*60,200+rnd()*300);c.position.set((rnd()-.5)*28000,1400+rnd()*1400,(rnd()-.5)*28000);S.add(c)}}
+/* ---- máy bay ---- */
+const plane=new T.Group(),mat=(c)=>new T.MeshLambertMaterial({color:c}),add=(g,m,x,y,z,p=plane)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o};
+add(new T.CylinderGeometry(1.7,1.3,24,12).rotateX(Math.PI/2),mat(0xf2f2f2),0,0,0);
+add(new T.SphereGeometry(1.7,12,8),mat(0xf2f2f2),0,0,-12);
+add(new T.BoxGeometry(2.4,.7,1.2),mat(0x111122),0,.9,-11.2);
+add(new T.BoxGeometry(3.45,.3,24.2),mat(0x1a3a8a),0,-.2,0).scale.set(1,1,1);
+add(new T.BoxGeometry(32,.4,4),mat(0xe8e8e8),0,1.4,0);
+add(new T.BoxGeometry(.4,5.5,3.5),mat(0x1a3a8a),0,3.6,10.3);
+add(new T.BoxGeometry(9,.3,2.2),mat(0xe8e8e8),0,6.3,10.8);
+const props=[];for(const sx of[-6,6]){add(new T.CylinderGeometry(.8,.8,6,10).rotateX(Math.PI/2),mat(0xdddddd),sx,.8,-1.5);
+const pg=new T.Group();pg.position.set(sx,.8,-4.7);add(new T.BoxGeometry(.4,7,.15),mat(0x111111),0,0,0,pg);add(new T.BoxGeometry(7,.4,.15),mat(0x111111),0,0,0,pg);plane.add(pg);props.push(pg)}
+const L=[add(new T.SphereGeometry(.5),new T.MeshBasicMaterial({color:0xff2222}),-16,1.4,0),add(new T.SphereGeometry(.5),new T.MeshBasicMaterial({color:0x22ff22}),16,1.4,0)],
+ strobe=add(new T.SphereGeometry(.6),new T.MeshBasicMaterial({color:0xffffff}),0,6.9,10.8),land=add(new T.SphereGeometry(.7),new T.MeshBasicMaterial({color:0xffffcc}),0,-.6,-9);
+const gearG=new T.Group();plane.add(gearG);
+for(const[x,z]of[[0,-8],[-4.5,1.5],[4.5,1.5]]){add(new T.CylinderGeometry(.6,.6,.5,12).rotateZ(Math.PI/2),mat(0x111111),x,-1.6,z,gearG);add(new T.BoxGeometry(.15,1.3,.15),mat(0x888888),x,-.9,z,gearG)}
+S.add(plane);
+/* ---- trạng thái & điều khiển ---- */
+const P={pos:new V3(),q:new Q(),v:new V3(),eng:0,rpm:0,thr:0,gear:1,brake:1,crash:0,ground:1},Y={x:0,y:0},K={},lights=[1,0,0];let view=0,msgT=0,doors=0,belt=0;
+const msg=(t,ms=3000)=>{$('msg').textContent=t;clearTimeout(msgT);msgT=setTimeout(()=>$('msg').textContent='',ms)};
+function sync(){$('start').classList.toggle('run',!!P.eng);$('brake').classList.toggle('on',!!P.brake);$('gear').classList.toggle('on',!!P.gear);
+document.querySelectorAll('[data-l]').forEach(e=>e.classList.toggle('on',!!lights[e.dataset.l]));
+$('doors').classList.toggle('g',!doors);$('belt').classList.toggle('g',!!belt);gearG.visible=!!P.gear;$('cam').style.transform='rotate('+view*45+'deg)'}
+let EZ=1;
+const WIND=new V3(),CUR={oc:0,vis:1,rain:0,turb:.05,fl:0},W={t:480,ty:0,ws:5,wd:0,nx:90,dr:new V3(0,1,0),dk:1,el:1},
+WT=[{n:'☀️ Nắng đẹp',oc:0,vis:1,rain:0,turb:.05,w:[2,8]},{n:'⛅ Nhiều mây',oc:.6,vis:.85,rain:0,turb:.12,w:[8,14]},{n:'💨 Gió lớn',oc:.25,vis:1,rain:0,turb:.4,w:[24,34]},{n:'🌫️ Sương mù',oc:.5,vis:.15,rain:0,turb:0,w:[1,5]},{n:'🌧️ Mưa',oc:.8,vis:.45,rain:1,turb:.28,w:[10,18]},{n:'⛈️ Bão',oc:1,vis:.25,rain:1.5,turb:.8,w:[32,45]}];
+function pickWx(){let n;do{n=W.ty>=2?[0,0,1][Math.floor(Math.random()*3)]:[...Array(20).fill(0),...Array(14).fill(1),2,3,4,4,4,5][Math.floor(Math.random()*40)]}while(n==W.ty);W.ty=n;const r=WT[n].w;W.ws=r[0]+Math.random()*(r[1]-r[0]);W.wd=Math.random()*360;W.nx=n>=2?50+Math.random()*50:100+Math.random()*140;msg('Thời tiết đổi: '+WT[n].n,4500)}
+const sunM=new T.Mesh(new T.SphereGeometry(1100,12,8),new T.MeshBasicMaterial({color:0xfff2b0,fog:false})),moonM=new T.Mesh(new T.SphereGeometry(800,12,8),new T.MeshBasicMaterial({color:0xdde6ff,fog:false}));S.add(sunM,moonM);
+const stp=new Float32Array(2100);for(let i=0;i<700;i++){const a=Math.random()*6.283,b=Math.acos(Math.random());stp[i*3]=Math.sin(b)*Math.cos(a)*30000;stp[i*3+1]=Math.cos(b)*30000;stp[i*3+2]=Math.sin(b)*Math.sin(a)*30000}
+const stg=new T.BufferGeometry();stg.setAttribute('position',new T.BufferAttribute(stp,3));const stars=new T.Points(stg,new T.PointsMaterial({color:0xffffff,size:2,sizeAttenuation:false,transparent:true,opacity:0,fog:false,depthWrite:false}));stars.frustumCulled=false;S.add(stars);
+const RL=new T.InstancedMesh(new T.BoxGeometry(2,2,2),new T.MeshBasicMaterial({color:0xffffcc}),AP.length*60);{const m=new T.Matrix4();let n=0;for(const a of AP)for(let z=-700;z<=700;z+=50)for(const x of[-27,27]){m.setPosition(a.x+x,7,a.z+z);RL.setMatrixAt(n++,m)}RL.count=n;RL.frustumCulled=false;S.add(RL)}
+const RN=900,rp=new Float32Array(RN*3),rq=new Float32Array(RN*6);for(let i=0;i<RN*3;i++)rp[i]=(Math.random()-.5)*140;
+const rgeo=new T.BufferGeometry();rgeo.setAttribute('position',new T.BufferAttribute(rq,3));const rain=new T.LineSegments(rgeo,new T.LineBasicMaterial({color:0xaaccff,transparent:true,opacity:.5,fog:false}));rain.frustumCulled=false;rain.visible=false;S.add(rain);
+function wx(dt){const tt=performance.now()/1000;W.t=(W.t+dt*5)%1440;if((W.nx-=dt)<=0)pickWx();
+const T0=WT[W.ty],k=Math.min(1,dt*.15);for(const q of['oc','vis','rain','turb'])CUR[q]+=(T0[q]-CUR[q])*k;
+CUR.fl=Math.max(0,CUR.fl-dt*3);if(W.ty==5&&Math.random()<dt*.25){CUR.fl=1;thunder()}
+const sp=W.ws*.5144*(1+.3*CUR.turb*Math.sin(tt*.9)+.15*CUR.turb*Math.sin(tt*2.3)),wd=W.wd*Math.PI/180,kw=Math.min(1,dt*.3);
+WIND.x+=(-Math.sin(wd)*sp-WIND.x)*kw;WIND.z+=(Math.cos(wd)*sp-WIND.z)*kw;
+const an=W.t/1440*6.2832,el=-Math.cos(an),dk=Math.min(1,Math.max(0,(el+.12)/.35)),du=Math.max(0,1-Math.abs(el)/.25)*.6*(1-CUR.oc),oc=CUR.oc*.85,gr=.25+.75*dk,dayC=[.62,.78,.92],niC=[.02,.03,.1],duC=[.95,.55,.3];
+const c=[0,1,2].map(i=>{let v=niC[i]+(dayC[i]-niC[i])*dk;v+=(duC[i]-v)*du;v+=(.55*gr-v)*oc;return Math.min(1,v+CUR.fl*.8)});
+S.background.setRGB(c[0],c[1],c[2]);S.fog.color.copy(S.background);S.fog.far=Math.max(900,22000*CUR.vis);S.fog.near=Math.max(20,2800*CUR.vis*CUR.vis);
+hemi.intensity=(.3+.7*dk)*(1-.35*CUR.oc)+CUR.fl*1.5;sun.intensity=.9*dk*(1-.75*CUR.oc)+CUR.fl*.8;
+W.dr.set(Math.sin(an),el,.35).normalize();sun.position.copy(W.dr).multiplyScalar(3000);W.dk=dk;W.el=el}
+function wxPost(dt){const dr=W.dr,dk=W.dk,cp=C.position;
+sunM.position.copy(cp).addScaledVector(dr,25000);sunM.visible=W.el>-.05&&CUR.oc<.85;
+moonM.position.copy(cp).addScaledVector(dr,-25000);moonM.visible=W.el<.05&&CUR.oc<.85;
+stars.position.copy(cp);stars.material.opacity=(1-dk)*(1-CUR.oc);stars.visible=stars.material.opacity>.03;RL.visible=RL2.visible=dk<.6;
+if(CUR.rain>.05){rain.visible=true;rain.position.copy(cp);const n=Math.min(RN,Math.floor(RN*Math.min(1,CUR.rain))),rx=WIND.x-P.v.x,ry=-25-P.v.y,rz=WIND.z-P.v.z;rain.material.opacity=Math.min(.55,CUR.rain*.5);
+for(let i=0;i<n;i++){const j=i*3;rp[j]+=rx*dt;rp[j+1]+=ry*dt;rp[j+2]+=rz*dt;for(let d=0;d<3;d++){if(rp[j+d]>70)rp[j+d]-=140;else if(rp[j+d]<-70)rp[j+d]+=140}
+const o=i*6;rq[o]=rp[j];rq[o+1]=rp[j+1];rq[o+2]=rp[j+2];rq[o+3]=rp[j]-rx*.02;rq[o+4]=rp[j+1]-ry*.02;rq[o+5]=rp[j+2]-rz*.02}
+rgeo.attributes.position.needsUpdate=true;rgeo.setDrawRange(0,n*2)}else rain.visible=false}
+function wxLine(){const hh=Math.floor(W.t/60),mm=Math.floor(W.t%60),kt=Math.round(Math.hypot(WIND.x,WIND.z)/.5144),dg=Math.round((Math.atan2(-WIND.x,WIND.z)*180/Math.PI+360)%360);return '  ·  🕒 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+'  ·  '+WT[W.ty].n+'  ·  gió '+String(dg).padStart(3,'0')+'°/'+kt+' kt'}
+function wxHint(){const kt=Math.round(Math.hypot(WIND.x,WIND.z)/.5144);let s=[''  ,'',' ⚠ Gió lớn '+kt+' kt: coi chừng gió ngang khi hạ cánh, ngược gió sẽ cất cánh dễ hơn.',' ⚠ Sương mù: tầm nhìn kém, bám bản đồ và đồng hồ.',' ⚠ Mưa: đường băng trơn (phanh kém), lực nâng giảm, hạ cánh sớm.',' ⚠ BÃO: nhiễu động mạnh, gió giật, bay thật cẩn thận.'][W.ty];if(W.dk<.3)s+=' 🌙 Trời tối: nhìn đèn đường băng.';return s}
+const pT=()=>{document.body.classList.toggle('nopanel');$('ptog').textContent=document.body.classList.contains('nopanel')?'▲ Hiện bảng':'▼ Ẩn bảng'};$('ptog').onpointerdown=pT;
+const mc=$('map'),mg=mc.getContext('2d'),MW=200;mc.width=mc.height=MW;mc.onpointerdown=()=>mc.classList.toggle('big');
+const bgm=document.createElement('canvas');bgm.width=bgm.height=MW;{const g=bgm.getContext('2d');for(let i=0;i<MW;i+=2)for(let j=0;j<MW;j+=2){const h=H((i/MW-.5)*30000,(j/MW-.5)*30000);g.fillStyle=h<.5?'#2a6fa8':h<3?'#c8b88a':h<350?'#4a8a3c':h<700?'#7a6d58':'#eef';g.fillRect(i,j,2,2)}}
+function drawMap(){mg.drawImage(bgm,0,0);const m=(x,z)=>[(x/30000+.5)*MW,(z/30000+.5)*MW],p=m(P.pos.x,P.pos.z),d=m(AP[M.to].x,AP[M.to].z);
+mg.strokeStyle='#ff0';mg.lineWidth=1.5;mg.setLineDash([5,4]);mg.beginPath();mg.moveTo(p[0],p[1]);mg.lineTo(d[0],d[1]);mg.stroke();mg.setLineDash([]);
+mg.font='bold 10px Arial';mg.textAlign='center';mg.lineWidth=3;AP.forEach((a,i)=>{const q=m(a.x,a.z);mg.fillStyle=i==M.to?'#ff0':'#fff';mg.strokeStyle='#000';mg.beginPath();mg.arc(q[0],q[1],i==M.to?5:3.5,0,7);mg.fill();mg.stroke();const nm=a.n.replace(/^\S+\s+\S+\s+/,'');mg.strokeStyle='#fff';mg.strokeText(nm,q[0],q[1]-8);mg.fillStyle='#000';mg.fillText(nm,q[0],q[1]-8)});
+const f=new V3(0,0,-1).applyQuaternion(P.q);mg.save();mg.translate(p[0],p[1]);mg.rotate(mode?-U.hd:Math.atan2(f.x,-f.z));mg.fillStyle='#e22';mg.strokeStyle='#fff';mg.lineWidth=1.5;mg.beginPath();mg.moveTo(0,-8);mg.lineTo(6,7);mg.lineTo(0,3);mg.lineTo(-6,7);mg.closePath();mg.fill();mg.stroke();mg.restore();
+mg.fillStyle='#fff';mg.strokeStyle='#000';mg.lineWidth=3;mg.textAlign='left';mg.strokeText('B▲',4,12);mg.fillText('B▲',4,12)}
+const M={n:1,from:0,to:1,pax:52,ph:0,fx:1,fin:0,td:0,ap:0,score:0,ty:0,done:0,tl:0,t1:0,em:0,lt:0,emg:0,act:1},SK='flightsim_v1';
+try{const sv=JSON.parse(stGet()||'null');if(sv){M.done=sv.done|0;M.score=sv.score|0;M.n=M.done+1;M.emg=sv.emg|0;if(AP[sv.from]&&AP[sv.to]&&sv.from!==sv.to){M.from=sv.from;M.to=sv.to;M.ty=sv.ty|0;M.pax=sv.pax||52}}}catch(e){}
+function calcTL(){M.tl=Math.round(Math.hypot(AP[M.from].x-AP[M.to].x,AP[M.from].z-AP[M.to].z)/52+70)}calcTL();
+var stMode='';
+function stGet(){let v=null;try{v=localStorage.getItem(SK);if(v!==null){stMode='localStorage';return v}}catch(e){}
+try{const m=document.cookie.match(new RegExp(SK+'=([^;]+)'));if(m){stMode='cookie';return decodeURIComponent(m[1])}}catch(e){}
+try{if(window.name&&window.name.indexOf(SK+':')==0){stMode='tab';return window.name.slice(SK.length+1)}}catch(e){}return v}
+function stSet(s){let ok=0;try{localStorage.setItem(SK,s);ok=1;stMode='localStorage'}catch(e){}
+try{document.cookie=SK+'='+encodeURIComponent(s)+';max-age=31536000;path=/;SameSite=Lax';if(!ok&&document.cookie.indexOf(SK+'=')>=0){ok=1;stMode='cookie'}}catch(e){}
+try{window.name=SK+':'+s;if(!ok)stMode='tab (tạm thời)'}catch(e){}return ok}
+function snap(){return JSON.stringify({done:M.done,score:M.score,from:M.from,to:M.to,ty:M.ty,pax:M.pax,emg:M.emg})}
+function showSt(){$('stst').textContent='Nơi lưu: '+(stMode||'không khả dụng')+' · đã xong '+M.done+' nhiệm vụ, '+M.score+' điểm'}
+function save(){if(window.__noSave)return;stSet(snap());showSt()}
+$('hx').onpointerdown=e=>e.stopPropagation();
+$('getc').onpointerdown=()=>{const c=btoa(unescape(encodeURIComponent(snap())));$('codebox').value=c;try{navigator.clipboard.writeText(c)}catch(e){}};
+$('setc').onpointerdown=()=>{try{const s=decodeURIComponent(escape(atob($('codebox').value.trim()))),o=JSON.parse(s);if(typeof o.done!='number')throw 0;window.__noSave=1;stSet(s);$('stst').textContent='Đã nạp! Đang tải lại...';setTimeout(()=>location.reload(),400)}catch(e){$('stst').textContent='Mã không hợp lệ'}};
+$('savebtn').onpointerdown=e=>{e.stopPropagation();$('help').style.display='flex';showSt()};
+save();setInterval(save,5000);addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+function nextAp(c){let n;do{n=Math.floor(Math.random()*AP.length)}while(n==c);return n}
+function newType(){M.ty=Math.floor(Math.random()*4);M.pax=M.ty==1?6+Math.floor(Math.random()*7):M.ty==3?100+Math.floor(Math.random()*60):40+Math.floor(Math.random()*40);M.em=0;P.fail=0;M.t1=0;RT.length=0;calcTL();save()}
+function mPts(st){let p=st*100+M.pax;if(M.em){p=Math.round(p*.6)+120;M.emg++}else if(M.ty==1)p=st>=2?p*2:Math.round(p*.5);else if(M.ty==2&&M.t1&&(performance.now()-M.t1)/1000<=M.tl)p+=200;else if(M.ty==3)p+=M.pax;M.done++;return p}
+function mTag(){let s='';if(M.em)s+=' 🚨 KHẨN CẤP: '+M.em.r+'!';else if(W.ty==5&&M.ph<2)s+=' 🚫 Bão: nên chờ bão tan rồi hãy cất cánh.';
+s+='<br>🎯 '+['Chở khách','Chuyến VIP (cần ≥2⭐ để được x2 điểm)','Hàng gấp (kịp giờ +200)','Chuyến đông khách (+điểm theo khách)'][M.ty];
+if(M.ty==2)s+=M.t1?' · còn '+Math.max(0,Math.round(M.tl-(performance.now()-M.t1)/1000))+' giây':' · '+M.tl+' giây từ lúc cất cánh';return s+' · đã xong '+M.done+' nhiệm vụ'}
+function emCheck(){if(M.em&&P.ground&&M.ap>=0){M.to=M.ap;if(M.ap==M.em.to0)M.em=0}const nw=performance.now(),dd=Math.min(.1,(nw-(M.lt||nw))/1000);M.lt=nw;if(M.em||P.ground||M.ph<2||M.ph>3||M.fin)return;let r='',ef=0;
+if(W.ty==5&&CUR.turb>.6)r='Bão quá lớn';else if(!P.fail&&(P.pos.y-8.4)>250&&Math.random()<dd/500){r='Động cơ hỏng';ef=1}
+if(!r)return;const p=P.pos;let bi=0,bd=1e9;AP.forEach((a,i)=>{const d=Math.hypot(a.x-p.x,a.z-p.z);if(d<bd){bd=d;bi=i}});
+RT.length=0;M.em={r,to0:M.to};if(ef)P.fail=1;msg('🚨 KHẨN CẤP: '+r+'! Hạ cánh ở nơi bằng phẳng gần nhất, miễn còn sống',7000)}
+$('clr').onpointerdown=e=>{e.stopPropagation();window.__noSave=1;try{localStorage.removeItem(SK)}catch(x){}try{document.cookie=SK+'=;max-age=0;path=/'}catch(x){}window.name='';location.reload()};
+/* ---- âm thanh ---- */
+let AC=null,OUT=null,AU={},muted=0;
+function audioInit(){if(AC){if(AC.state=='suspended')AC.resume();return}
+try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
+OUT=AC.createGain();OUT.gain.value=muted?0:.8;OUT.connect(AC.destination);
+const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;AU.nb=nb;
+const mk=(ty,fr,q)=>{const s=AC.createBufferSource();s.buffer=nb;s.loop=true;const f=AC.createBiquadFilter();f.type=ty;f.frequency.value=fr;f.Q.value=q;const g=AC.createGain();g.gain.value=0;s.connect(f);f.connect(g);g.connect(OUT);s.start();return{f,g}};
+AU.wind=mk('bandpass',500,.6);AU.rain=mk('highpass',3000,.4);AU.roll=mk('lowpass',180,1);
+const o1=AC.createOscillator(),o2=AC.createOscillator(),eg=AC.createGain(),ef=AC.createBiquadFilter();o1.type='sawtooth';o2.type='square';ef.type='lowpass';ef.frequency.value=500;eg.gain.value=0;o1.connect(ef);o2.connect(ef);ef.connect(eg);eg.connect(OUT);o1.start();o2.start();AU.e={o1,o2,g:eg,f:ef}}
+['pointerdown','pointerup','keydown','click'].forEach(ev=>addEventListener(ev,audioInit));
+$('mute').onpointerdown=e=>{e.stopPropagation();muted^=1;if(OUT)OUT.gain.value=muted?0:.8;$('mute').textContent=muted?'🔇':'🔊'};
+const ramp=(p,v,tc)=>p.setTargetAtTime(v,AC.currentTime,tc||.15);
+function noiseBurst(fr,vol,dur,delay){setTimeout(()=>{if(!AC)return;const s=AC.createBufferSource();s.buffer=AU.nb;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=fr;const g=AC.createGain(),t=AC.currentTime;g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(vol,t+.05);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(f);f.connect(g);g.connect(OUT);s.start(t,Math.random());s.stop(t+dur+.1)},delay||0)}
+const thunder=()=>noiseBurst(260,.9,4,250+Math.random()*1800),sfx=vy=>noiseBurst(200,Math.min(.8,.15+Math.abs(vy)*.08),.35,0),boom=()=>noiseBurst(500,1,2.5,0);
+function beep(){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=880;g.gain.value=.08;o.connect(g);g.connect(OUT);o.start();o.stop(AC.currentTime+.18)}
+function aud(dt){if(W.gp){W.bt=(W.bt||0)-dt;if(W.bt<=0){W.bt=.55;beep();msg('⚠ TERRAIN! KÉO MŨI LÊN — TĂNG GA',700)}}
+if(!AC||!AU.e)return;const as=P.v.clone().sub(WIND).length(),wk=Math.hypot(WIND.x,WIND.z),gs=Math.hypot(P.v.x,P.v.z);
+ramp(AU.wind.g.gain,Math.min(.3,as*.0025+wk*.004+CUR.turb*.08)*(view==1?.7:1));ramp(AU.wind.f.frequency,300+as*6+wk*15);
+ramp(AU.rain.g.gain,Math.min(.16,CUR.rain*.1));ramp(AU.roll.g.gain,P.ground&&!P.crash?Math.min(.2,gs*.004):0);
+const e=AU.e,r=P.rpm,fz=P.fail?1+.06*Math.sin(performance.now()/60):1;
+ramp(e.o1.frequency,(45+r*15)*fz,.08);ramp(e.o2.frequency,(45+r*15)*1.5*fz,.08);ramp(e.f.frequency,300+r*60);ramp(e.g.gain,P.crash?0:Math.min(.12,r*.014));
+if(P.crash&&!AU.cr){AU.cr=1;boom()}if(!P.crash)AU.cr=0}
+/* ---- đèn pha, cảnh báo địa hình ---- */
+/* ---- đường băng, chế độ lái xe / đi bộ (thành phố nằm trong city.js) ---- */
+function cityU(){}
+function cityBlock(){return false}
+const RWS=[[0,0,750,28,0],[-230,-60,600,22,0],[0,-330,650,22,1]];
+function rwAt(x,z){for(let i=0;i<AP.length;i++){const a=AP[i];for(const r of RWS){const dx=Math.abs(x-a.x-r[0]),dz=Math.abs(z-a.z-r[1]);if(r[4]?(dz<r[3]&&dx<r[2]):(dx<r[3]&&dz<r[2]))return i}}return -1}
+function nearRw(x,z,m){for(const a of AP)for(const r of RWS){const dx=Math.abs(x-a.x-r[0]),dz=Math.abs(z-a.z-r[1]);if(r[4]?(dz<r[3]+m&&dx<r[2]+m):(dx<r[3]+m&&dz<r[2]+m))return true}return false}
+function rwTex(){const c=document.createElement('canvas');c.width=128;c.height=1024;const g=c.getContext('2d');g.fillStyle='#333';g.fillRect(0,0,128,1024);g.fillStyle='#fff';for(let y=60;y<1000;y+=70)g.fillRect(61,y,6,34);g.fillRect(6,0,3,1024);g.fillRect(119,0,3,1024);for(let i=0;i<8;i++){g.fillRect(14+i*13,8,7,40);g.fillRect(14+i*13,976,7,40)}return new T.CanvasTexture(c)}
+const RL2=new T.InstancedMesh(new T.BoxGeometry(2,2,2),new T.MeshBasicMaterial({color:0xffffcc}),AP.length*RWS.length*70);RL2.frustumCulled=false;
+{const rwM=new T.MeshLambertMaterial({map:rwTex()}),m4=new T.Matrix4();let n=0;
+for(const a of AP)RWS.forEach((r,ri)=>{if(!ri)return;const g=new T.PlaneGeometry(r[3]*2,r[2]*2).rotateX(-Math.PI/2);if(r[4])g.rotateY(Math.PI/2);const m=new T.Mesh(g,rwM);m.position.set(a.x+r[0],6.2+.02*ri,a.z+r[1]);S.add(m);
+for(let k=-r[2];k<=r[2];k+=50)for(const sg of[-1,1]){m4.setPosition(r[4]?a.x+r[0]+k:a.x+r[0]+sg*(r[3]+1),7,r[4]?a.z+r[1]+sg*(r[3]+1):a.z+r[1]+k);RL2.setMatrixAt(n++,m4)}});RL2.count=n;S.add(RL2)}
+let mode=0,carOn=0,camSnapF=0,lastKey='';const U={pos:new V3(),hd:0,v:0},carObj=new T.Group(),manObj=new T.Group();
+{const bk=new T.MeshLambertMaterial({color:0x111111});add(new T.BoxGeometry(1.9,.7,4.4),mat(0xd22),0,.7,0,carObj);add(new T.BoxGeometry(1.7,.6,2.2),mat(0x223344),0,1.3,-.2,carObj);
+for(const[x,z]of[[-.95,1.4],[.95,1.4],[-.95,-1.4],[.95,-1.4]])add(new T.CylinderGeometry(.38,.38,.3,10).rotateZ(Math.PI/2),bk,x,.38,z,carObj);
+add(new T.BoxGeometry(.5,.7,.3),mat(0x2a4d9a),0,1.15,0,manObj);add(new T.BoxGeometry(.4,.8,.3),mat(0x333344),0,.4,0,manObj);add(new T.SphereGeometry(.22,8,6),mat(0xe0b090),0,1.75,0,manObj);
+carObj.visible=manObj.visible=false;S.add(carObj,manObj)}
+const gy=(x,z)=>Math.max(H(x,z),0);
+function stepG(dt){const iP=cl(Y.y+J.y+(K.KeyS?1:0)-(K.KeyW?1:0)),iR=cl(Y.x+J.x+(K.KeyD?1:0)-(K.KeyA?1:0)),car=mode==1,ms=car?28:(K.ShiftLeft?6:3.2),fw=-iP;
+if(car){U.v+=(fw*ms-U.v)*Math.min(1,dt*1.2);U.hd-=iR*1.6*dt*Math.min(1,Math.abs(U.v)/6)*(U.v<0?-1:1)}else{U.hd-=iR*2.2*dt;U.v=fw*ms}
+const fx=-Math.sin(U.hd),fz=-Math.cos(U.hd),ok=(x,z)=>H(x,z)>.3&&!cityBlock(x,z);let nx=U.pos.x+fx*U.v*dt,nz=U.pos.z+fz*U.v*dt;
+if(ok(nx,nz)){U.pos.x=nx;U.pos.z=nz}else if(ok(nx,U.pos.z))U.pos.x=nx;else if(ok(U.pos.x,nz))U.pos.z=nz;else U.v=0;
+U.pos.y=gy(U.pos.x,U.pos.z)+(car?.1:0);const o=car?carObj:manObj;o.position.copy(U.pos);o.rotation.y=U.hd}
+function camG(dt){plane.visible=true;const f=new V3(-Math.sin(U.hd),0,-Math.cos(U.hd)),d=mode==1?10:5,t=U.pos.clone().addScaledVector(f,-d);t.y+=mode==1?4.2:2.4;
+if(camSnapF){C.position.copy(t);camSnapF=0}else C.position.lerp(t,1-Math.exp(-dt*7));C.up.set(0,1,0);C.lookAt(U.pos.x+f.x*8,U.pos.y+1.2,U.pos.z+f.z*8);const g=gy(C.position.x,C.position.z)+1.5;if(C.position.y<g)C.position.y=g}
+const AC2=document.createElement('div');AC2.id='acts';document.body.appendChild(AC2);
+const mkB=fn=>{const b=document.createElement('button');b.className='sb';b.style.cssText='font-size:13px;padding:7px 12px;display:none';b.onpointerdown=e=>{e.stopPropagation();fn()};AC2.appendChild(b);return b};
+function exitPlane(){const r=new V3(1,0,0).applyQuaternion(P.q),f=new V3(0,0,-1).applyQuaternion(P.q);U.pos.copy(P.pos).addScaledVector(r,7);U.pos.y=gy(U.pos.x,U.pos.z);U.hd=Math.atan2(-f.x,-f.z);U.v=0;P.eng=0;P.rpm=0;P.thr=0;P.brake=1;mode=2;camSnapF=1;sync();msg('Đã xuống máy bay. Đi bộ, thuê xe hoặc tới sân bay khác nhé!',4000)}
+function boardPlane(){mode=0;P.brake=1;sync();msg('Đã lên máy bay',2500)}
+function carAct(){const c=carObj.position;if(carOn&&Math.hypot(U.pos.x-c.x,U.pos.z-c.z)<15){U.pos.copy(c);U.hd=carObj.rotation.y}else{carOn=1;carObj.visible=true;carObj.position.set(U.pos.x+Math.cos(U.hd)*4,U.pos.y,U.pos.z-Math.sin(U.hd)*4);U.pos.copy(carObj.position)}U.v=0;mode=1;camSnapF=1}
+function leaveCar(){const r=new V3(Math.cos(U.hd),0,-Math.sin(U.hd));carObj.position.copy(U.pos);carObj.rotation.y=U.hd;U.pos.addScaledVector(r,3.5);U.pos.y=gy(U.pos.x,U.pos.z);U.v=0;mode=2;camSnapF=1}
+function acceptMission(){const pp=mode?U.pos:P.pos;let bi=0,bd=1e9;AP.forEach((a,i)=>{const d=Math.hypot(a.x-pp.x,a.z-pp.z);if(d<bd){bd=d;bi=i}});M.from=bi;M.to=nextAp(bi);newType();M.act=1;M.ph=0;M.fin=0;reset();msg('📋 Nhiệm vụ mới: '+AP[bi].n+' → '+AP[M.to].n,5000)}
+const bX=mkB(exitPlane),bB=mkB(boardPlane),bC=mkB(carAct),bL=mkB(leaveCar),bM=mkB(acceptMission);
+function modeU(){const pp=mode?U.pos:P.pos;let nd=1e9;AP.forEach(a=>{nd=Math.min(nd,Math.hypot(a.x-pp.x,a.z-pp.z))});
+const gs=Math.hypot(P.v.x,P.v.z),dP=Math.hypot(U.pos.x-P.pos.x,U.pos.z-P.pos.z),dC=Math.hypot(U.pos.x-carObj.position.x,U.pos.z-carObj.position.z);
+const st={x:mode==0&&P.ground&&gs<2&&!M.act&&!P.crash,b:mode>0&&dP<(mode==1?40:25),c:mode==2?(carOn&&dC<15?'Lên xe':nd<600?'Thuê xe':''):'',l:mode==1,m:!M.act&&nd<2500&&!P.crash};
+manObj.visible=mode==2;if(mode==1)carObj.visible=true;document.body.classList.toggle('gnd',mode!=0);
+const key=JSON.stringify(st);if(key==lastKey)return;lastKey=key;
+bX.style.display=st.x?'':'none';bX.textContent='🚶 Xuống máy bay';bB.style.display=st.b?'':'none';bB.textContent='✈ Lên máy bay';bC.style.display=st.c?'':'none';bC.textContent='🚗 '+st.c;bL.style.display=st.l?'':'none';bL.textContent='🚶 Xuống xe';bM.style.display=st.m?'':'none';bM.textContent='📋 Nhận nhiệm vụ'}
+function freeUI(){const h='<b>✅ Nghỉ giữa nhiệm vụ</b> · điểm '+M.score+' · xong '+M.done+' nhiệm vụ<br>🧭 Bay tự do, lái xe hoặc đi bộ. Tới một sân bay rồi bấm 📋 NHẬN NHIỆM VỤ để làm chuyến tiếp theo.';if(h!==mis.h){mis.h=h;$('ins').innerHTML=h}}
+const spot=new T.SpotLight(0xfff4d8,0,3500,.6,.5,1);S.add(spot,spot.target);
+function lamp(){const f=new V3(0,0,-1).applyQuaternion(P.q),on=(lights[2]||W.dk<.5)&&!P.crash;spot.intensity=on?2.6:0;spot.position.copy(P.pos).addScaledVector(f,12);spot.target.position.copy(P.pos).addScaledVector(f,400);spot.target.position.y-=45;land.visible=!!on}
+const slopeAt=(x,z)=>Math.hypot(H(x+30,z)-H(x-30,z),H(x,z+30)-H(x,z-30))/60;
+function nearAp(){let bi=0,bd=1e9;AP.forEach((a,i)=>{const d=Math.hypot(a.x-P.pos.x,a.z-P.pos.z);if(d<bd){bd=d;bi=i}});return bi}
+function emHint(){return M.em?' · 🛰 Hạ cánh ở bất cứ đâu bằng phẳng (bãi cỏ, đồng, đường băng, thậm chí mặt nước), miễn là còn sống! Hạ càng, giữ cánh thăng bằng, chạm nhẹ, tránh núi dốc.':''}
+function gpws(dt){W.gp=0;if(P.ground||P.crash)return;if(M.em&&P.pos.y-Math.max(H(P.pos.x,P.pos.z),0)<250)return;if(P.v.length()<30)return;const p=P.pos;for(const a of AP)if(Math.hypot(a.x-p.x,a.z-p.z)<3500)return;
+let mh=Math.max(H(p.x,p.z),0);for(const s of[3,5,7])mh=Math.max(mh,H(p.x+P.v.x*s,p.z+P.v.z*s));
+if(p.y<mh+55||(p.y-Math.max(H(p.x,p.z),0)<150&&P.v.y<-10))W.gp=1}
+/* ---- lộ trình & bản đồ ---- */
+const RT=[];
+function rtT(t){if(M.ph>=3||M.em)RT.length=0;if(M.ph!=2||!RT.length)return t;
+const p=P.pos,f=new V3(0,0,-1).applyQuaternion(P.q),hd=Math.atan2(f.x,-f.z),br=(x1,z1,x2,z2)=>Math.atan2(x2-x1,z1-z2),dg=r=>(r*180/Math.PI+540)%360-180,w=RT[0],d=Math.hypot(w.x-p.x,w.z-p.z);
+if(d<1500){RT.shift();return 'Đã qua điểm dừng! '}
+const nx=RT[1]||AP[M.to],b1=br(p.x,p.z,w.x,w.z),r1=dg(b1-hd),r2=dg(br(w.x,w.z,nx.x,nx.z)-b1),ft=(p.y-8.4)*3.281,
+tn=r=>Math.abs(r)<6?'đúng hướng ✔':'bẻ '+(r>0?'PHẢI ':'TRÁI ')+Math.round(Math.abs(r))+'°';
+return 'Lộ trình: điểm dừng tiếp theo cách '+(d/1000).toFixed(1)+' km (còn '+RT.length+') · '+tn(r1)+' · sau điểm này '+(Math.abs(r2)<8?'đi thẳng':'quẹo '+(r2>0?'PHẢI ':'TRÁI ')+Math.round(Math.abs(r2))+'°')+' về '+(RT[1]?'điểm dừng sau':AP[M.to].n)+(ft<1500?' · Leo thêm ≥1500 ft':'')}
+const MZ=320;mc.width=mc.height=MZ;
+const bgm2=document.createElement('canvas');bgm2.width=bgm2.height=MZ;{const g=bgm2.getContext('2d');for(let i=0;i<MZ;i+=2)for(let j=0;j<MZ;j+=2){const h=H((i/MZ-.5)*30000,(j/MZ-.5)*30000);g.fillStyle=h<.5?'#2a6fa8':h<3?'#c8b88a':h<350?'#4a8a3c':h<700?'#7a6d58':'#eef';g.fillRect(i,j,2,2)}}
+function drawMap(){mg.drawImage(bgm2,0,0);const big=mc.classList.contains('big'),sc=Math.max(.15,mc.clientWidth/MZ),u=v=>v/sc,m=(x,z)=>[(x/30000+.5)*MZ,(z/30000+.5)*MZ],p=m((mode?U.pos:P.pos).x,(mode?U.pos:P.pos).z),A=AP[M.to],d=m(A.x,A.z),pts=(M.em||!M.act)?[p]:[p,...RT.map(w=>m(w.x,w.z)),d];
+const path=()=>{mg.beginPath();pts.forEach((q,i)=>i?mg.lineTo(q[0],q[1]):mg.moveTo(q[0],q[1]))};
+mg.lineJoin='round';mg.setLineDash([]);mg.strokeStyle='#000';mg.lineWidth=u(4);path();mg.stroke();mg.strokeStyle='#ff0';mg.lineWidth=u(2);mg.setLineDash([u(6),u(4)]);path();mg.stroke();mg.setLineDash([]);
+const sg=M.ph>=3?M.fx:(P.pos.z>=A.z?1:-1),f4=M.em?d:m(A.x,A.z+sg*4250);mg.strokeStyle='#0ff';mg.lineWidth=u(1.5);mg.setLineDash([u(3),u(3)]);mg.beginPath();mg.moveTo(d[0],d[1]);mg.lineTo(f4[0],f4[1]);mg.stroke();mg.setLineDash([]);
+mg.fillStyle='#0ff';mg.beginPath();mg.moveTo(f4[0],f4[1]-u(5));mg.lineTo(f4[0]+u(4),f4[1]+u(3));mg.lineTo(f4[0]-u(4),f4[1]+u(3));mg.fill();
+const rl=Math.max(u(10),1500/30000*MZ);mg.font='bold '+u(big?11:9)+'px Arial';mg.textAlign='center';mg.textBaseline='alphabetic';
+AP.forEach((a,i)=>{const q=m(a.x,a.z),dst=i==M.to;mg.lineCap='butt';mg.strokeStyle=dst?'#ff0':'#000';mg.lineWidth=u(dst?6:5);mg.beginPath();mg.moveTo(q[0],q[1]-rl/2);mg.lineTo(q[0],q[1]+rl/2);mg.stroke();mg.strokeStyle='#fff';mg.lineWidth=u(3);mg.stroke();
+if(big||dst){const nm=a.n.replace(/^\S+\s+\S+\s+/,''),y=q[1]-rl/2-u(3);mg.lineWidth=u(3);mg.strokeStyle='#000';mg.strokeText(nm,q[0],y);mg.fillStyle=dst?'#ff0':'#fff';mg.fillText(nm,q[0],y)}});
+mg.textBaseline='middle';RT.forEach((w,i)=>{const q=m(w.x,w.z);mg.fillStyle='#09f';mg.strokeStyle=i?'#fff':'#ff0';mg.lineWidth=u(i?1.5:2.5);mg.beginPath();mg.arc(q[0],q[1],u(6),0,7);mg.fill();mg.stroke();mg.fillStyle='#fff';mg.font='bold '+u(8)+'px Arial';mg.fillText(i+1,q[0],q[1]+u(.5))});
+const f=new V3(0,0,-1).applyQuaternion(P.q);mg.save();mg.translate(p[0],p[1]);mg.rotate(mode?-U.hd:Math.atan2(f.x,-f.z));mg.fillStyle='#e22';mg.strokeStyle='#fff';mg.lineWidth=u(1.5);mg.beginPath();mg.moveTo(0,-u(8));mg.lineTo(u(6),u(7));mg.lineTo(0,u(3));mg.lineTo(-u(6),u(7));mg.closePath();mg.fill();mg.stroke();mg.restore();
+mg.font='bold '+u(10)+'px Arial';mg.textAlign='left';mg.textBaseline='top';mg.lineWidth=u(3);mg.strokeStyle='#000';mg.strokeText('B▲',u(3),u(2));mg.fillStyle='#fff';mg.fillText('B▲',u(3),u(2))}
+const bigM=v=>{mc.classList.toggle('big',v);$('mbar').style.display=v?'flex':'none'};
+mc.onpointerdown=e=>{if(!mc.classList.contains('big')){bigM(true);return}const r=mc.getBoundingClientRect(),cx=e.clientX-r.left,cz=e.clientY-r.top,px=(x,z)=>[(x/30000+.5)*r.width,(z/30000+.5)*r.height];
+const k=RT.findIndex(w=>{const q=px(w.x,w.z);return Math.hypot(q[0]-cx,q[1]-cz)<14});if(k>=0){RT.splice(k,1);return}if(RT.length>=8)return;
+let x=(cx/r.width-.5)*30000,z=(cz/r.height-.5)*30000;for(const a of AP){const q=px(a.x,a.z);if(Math.hypot(q[0]-cx,q[1]-cz)<14){x=a.x;z=a.z}}RT.push({x,z})};
+$('mclose').onpointerdown=()=>bigM(false);$('mclr').onpointerdown=()=>{RT.length=0};
+$('ez').onpointerdown=()=>{EZ^=1;$('ez').classList.toggle('g',!!EZ);msg(EZ?'Trợ lái BẬT: chống stall, tự giữ tốc độ khi hạ cánh, hạ cánh nhẹ, tự phanh':'Trợ lái TẮT',4000)};
+function reset(){mode=0;const a=AP[M.from];P.pos.set(a.x,8.4,a.z+700);P.q.identity();P.v.set(0,0,0);Object.assign(P,{eng:0,rpm:0,thr:0,gear:1,brake:1,crash:0,ground:1});M.ph=0;M.fin=0;M.ap=M.from;M.t1=0;if(M.em){M.to=M.em.to0;M.em=0}P.fail=0;doors=1;belt=0;sync()}
+function mis(){if(P.crash)return;if(!M.act){freeUI();return}emCheck();
+const a=AP[M.to],p=P.pos,f=new V3(0,0,-1).applyQuaternion(P.q),hd=Math.atan2(f.x,-f.z),kt=Math.round(Math.max(P.v.clone().sub(WIND).dot(f),0)*1.944),ft=(p.y-8.4)*3.281,gs=Math.hypot(P.v.x,P.v.z),
+rel=(x,z)=>((Math.atan2(x-p.x,p.z-z)-hd)*180/Math.PI+540)%360-180,dist=(x,z)=>Math.hypot(x-p.x,z-p.z),
+turn=r=>Math.abs(r)<6?'đúng hướng ✔':'bẻ '+(r>0?'PHẢI ':'TRÁI ')+Math.round(Math.abs(r))+'°',km=d=>(d/1000).toFixed(1)+' km';let t='';
+if(M.ph>=2&&P.ground&&(M.ap==M.to||M.em))M.ph=4;
+if(M.ph>=2&&M.ph<4&&P.ground&&gs<2){M.ph=0;msg('Bạn đã dừng lại — làm lại từ đầu chuyến bay',3000)}
+if(M.ph==0){t=doors?'1/5 Hành khách đang lên máy bay. Bấm DOORS để ĐÓNG cửa (nút xanh).':!belt?'2/5 Bấm SEATBELT cho sáng xanh (thắt dây an toàn).':!P.eng?'3/5 Bấm START/STOP để nổ máy.':P.brake?'4/5 Gạt BRAKE xuống OFF để nhả phanh.':'5/5 Kéo cần THROTTLE (trái) lên ≥ 70%, máy bay sẽ lăn trên đường băng.';
+ if(!doors&&belt&&P.eng&&!P.brake&&P.thr>.3&&gs>3){M.ph=1;M.t1=performance.now()}}
+else if(M.ph==1){if(P.ground)t=kt<75?'Tăng tốc '+kt+'/85 kt. Giữ ga tối đa, giữ thẳng đường băng.':'Đủ tốc độ! Kéo JOYSTICK xuống nhẹ để ngóc mũi ~10° và rời mặt đất.';
+ else if(P.gear)t='Đã cất cánh! Giữ mũi ngóc, rồi gạt GEAR xuống OFF để thu càng.';else{t='Rất tốt! Tiếp tục leo '+Math.round(ft)+'/1500 ft, giữ tốc độ trên 100 kt.';if(ft>1500)M.ph=2}}
+else if(M.ph==2){const d=dist(a.x,a.z);t='Bay tới '+a.n+': còn '+km(d)+'. '+turn(rel(a.x,a.z))+(ft<1500?' · Leo thêm lên ≥1500 ft':'')+(kt<110?' · Tốc độ thấp, tăng ga/chúc mũi':'');if(d<6500){M.ph=3;M.fin=0;M.fx=p.z>=a.z?1:-1}}
+else if(M.ph==3){const sg=M.fx;if(!M.fin){const fx=a.x,fz=a.z+sg*4250;t='Vào đường lượn hạ cánh: '+km(dist(fx,fz))+' tới điểm tiếp cận, '+turn(rel(fx,fz))+' · Giảm ga, tốc độ ≤130 kt, độ cao ~1500 ft.';if(dist(fx,fz)<600)M.fin=1}
+ else{const tx=a.x,tz=a.z+sg*750,d=dist(tx,tz),id=d*.172;t='Đường hạ cánh: '+turn(rel(tx,tz))+' · độ cao mục tiêu '+Math.round(id)+' ft (đang '+Math.round(ft)+')'+(ft>id+150?' → chúc mũi/giảm ga':ft<id-150?' → ngóc mũi/tăng ga':' ✔')+' · '+kt+' kt (mục tiêu 80–100)'+(P.gear?'':' · HẠ CÀNG: gạt GEAR lên ON!')}}
+else if(M.ph==4){if(gs>2){if(EZ&&(P.thr>0||!P.brake)){P.thr=0;P.brake=1;sync()}t=EZ?'Chạm đất! Trợ lái đang tự phanh, chờ máy bay dừng hẳn...':'Chạm đất! Đưa THROTTLE về 0 và BẬT BRAKE để dừng hẳn.'}else{const st=M.td>-2?3:M.td>-3.5?2:1,pts=mPts(st);M.score+=pts;msg('✅ Hạ cánh an toàn '+a.n+'! '+'⭐'.repeat(st)+' ('+Math.abs(M.td).toFixed(1)+' m/s) +'+pts+' điểm',6500);
+ const off=M.ap<0;if(off)M.to=nearAp();M.n++;M.from=M.to;M.to=nextAp(M.to);newType();M.ph=0;M.fin=0;doors=1;belt=0;sync();M.act=0;if(off){reset();M.act=0;msg('✅ Hạ cánh khẩn cấp thành công! '+'⭐'.repeat(st)+' +'+pts+' điểm · máy bay được kéo về '+AP[M.from].n+', bắt đầu chuyến mới',7000)}t='Chuyến mới!'}}
+t=(M.em?'':rtT(t))+wxHint()+mTag()+emHint();const b=AP[M.to],h='<b>✈ Chuyến '+M.n+': '+AP[M.from].n+' → '+b.n+'</b> · '+M.pax+' khách · điểm '+M.score+'<br>👨‍✈️ '+t;if(h!==mis.h){mis.h=h;$('ins').innerHTML=h}}
+const engT=()=>{P.eng=P.eng?0:1;msg(P.eng?'Động cơ đã khởi động':'Đã tắt động cơ');sync()},
+brT=()=>{P.brake^=1;sync()},camT=()=>{view=(view+1)%3;sync()},
+gT=()=>{if(P.ground&&P.gear&&P.v.length()<60&&P.pos.y<10.5){msg('Không thể thu càng khi đang ở dưới đất');return}P.gear^=1;msg(P.gear?'Hạ càng':'Thu càng');sync()};
+$('start').onpointerdown=engT;$('brake').onpointerdown=brT;$('gear').onpointerdown=gT;$('cam').onpointerdown=camT;
+$('doors').onpointerdown=()=>{doors^=1;msg(doors?'Cửa đang MỞ':'Cửa đã đóng');sync()};$('belt').onpointerdown=()=>{belt^=1;msg(belt?'Đã thắt dây an toàn':'Dây an toàn tháo');sync()};
+document.querySelectorAll('[data-l]').forEach(e=>e.onpointerdown=()=>{lights[e.dataset.l]^=1;sync()});
+$('tower').onpointerdown=()=>{const dx=AP[M.to].x-P.pos.x,dz=AP[M.to].z-P.pos.z,d=Math.hypot(dx,dz),f=new V3(0,0,-1).applyQuaternion(P.q),hd=Math.atan2(f.x,-f.z),br=Math.atan2(dx,-dz);let r=((br-hd)*180/Math.PI+540)%360-180;
+msg('Tháp: đường băng cách '+(d/1000).toFixed(1)+' km, '+(Math.abs(r)<10?'ngay phía trước':r>0?'lệch phải '+Math.round(r)+'°':'lệch trái '+Math.round(-r)+'°')+', độ cao '+Math.round((P.pos.y-8.4)*3.28)+' ft',5000)};
+$('help').onpointerdown=()=>{$('help').style.display='none'};
+const yk=$('yoke'),kn=$('yk');let yid=null;
+function ym(e){const r=yk.getBoundingClientRect(),m=r.width/4;let x=(e.clientX-r.left-r.width/2)/m,y=(e.clientY-r.top-r.height/2)/m;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}Y.x=x;Y.y=y;kn.style.transform=`translate(${x*m}px,${y*m}px)`}
+yk.onpointerdown=e=>{yid=e.pointerId;yk.setPointerCapture(yid);ym(e)};yk.onpointermove=e=>{if(e.pointerId===yid)ym(e)};
+yk.onpointerup=yk.onpointercancel=()=>{yid=null;Y.x=Y.y=0;kn.style.transform=''};
+const J={x:0,y:0,yaw:0},jy=$('joy'),jk=$('jk');let jid=null;
+function jm(e){const r=jy.getBoundingClientRect(),m=r.width*.32;let x=(e.clientX-r.left-r.width/2)/m,y=(e.clientY-r.top-r.height/2)/m;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}J.x=x;J.y=y;jk.style.transform=`translate(${x*m}px,${y*m}px)`}
+jy.onpointerdown=e=>{jid=e.pointerId;jy.setPointerCapture(jid);jm(e)};jy.onpointermove=e=>{if(e.pointerId===jid)jm(e)};
+jy.onpointerup=jy.onpointercancel=()=>{jid=null;J.x=J.y=0;jk.style.transform=''};
+$('rl').onpointerdown=()=>J.yaw=-1;$('rr').onpointerdown=()=>J.yaw=1;
+for(const b of['rl','rr'])$(b).onpointerup=$(b).onpointercancel=$(b).onpointerleave=()=>J.yaw=0;
+const th=$('thr');th.onpointerdown=th.onpointermove=e=>{if(e.type=='pointerdown')th.setPointerCapture(e.pointerId);else if(!th.hasPointerCapture(e.pointerId))return;const r=th.getBoundingClientRect();P.thr=Math.min(1,Math.max(0,1-(e.clientY-r.top-6)/(r.height-12)))};
+onkeydown=e=>{K[e.code]=1;({KeyG:gT,KeyB:brT,KeyC:camT,Enter:engT,KeyH:pT})[e.code]?.()};onkeyup=e=>K[e.code]=0;
+/* ---- vật lý ---- */
+const tq=new Q(),AX=new V3(1,0,0),AY=new V3(0,1,0),AZ=new V3(0,0,1),eu=new T.Euler(),cl=x=>Math.max(-1,Math.min(1,x));
+const rot=(ax,a)=>P.q.multiply(tq.setFromAxisAngle(ax,a));
+function crash(t){P.crash=1;P.v.set(0,0,0);msg('💥 '+t+' — đang khởi động lại...',3500);setTimeout(reset,3500)}
+function step(dt){if(P.crash||mode!=0)return;
+const iP=cl(Y.y+J.y+(K.KeyS?1:0)-(K.KeyW?1:0)),iR=cl(Y.x+J.x+(K.KeyD?1:0)-(K.KeyA?1:0)),iY=cl((K.KeyE?1:0)-(K.KeyQ?1:0)+J.yaw);
+P.thr=cl(P.thr+((K.KeyR?1:0)-(K.KeyF?1:0))*.4*dt);if(P.thr<0)P.thr=0;
+const q=P.q,va=P.v.clone().sub(WIND),vl=va.clone().applyQuaternion(q.clone().invert()),s=-vl.z,sp=va.length();
+P.rpm+=((P.eng?2+P.thr*5:0)-P.rpm)*Math.min(1,dt*(P.eng?.9:1.5));
+const th=P.eng?P.thr*(P.rpm/7)*5.2*(P.fail?.4:1):0,f=new V3(0,0,-1).applyQuaternion(q),u=new V3(0,1,0).applyQuaternion(q),r=new V3(1,0,0).applyQuaternion(q);
+P.v.addScaledVector(f,th*dt);P.v.addScaledVector(va,-sp*(.0005+(P.gear?.00015:0))*dt);
+const aoa=Math.atan2(-vl.y,Math.max(s,1));let lf=Math.min(1.4,Math.max(0,.6+aoa*6));if(aoa>.3)lf*=Math.max(0,1-(aoa-.3)*6);
+const sq=Math.max(s,0);P.v.addScaledVector(u,Math.min(.003924*sq*sq*lf*(1-.08*Math.min(1.5,CUR.rain)),40)*dt);P.v.y-=9.81*dt;
+P.v.addScaledVector(r,-va.dot(r)*Math.min(1,2*dt));
+const c=Math.min(1,sq/35);rot(AX,iP*.9*c*dt);rot(AZ,-iR*1.5*c*dt);rot(AY,-iY*.4*c*dt);
+if(!P.ground&&s>10){rot(AY,-Math.atan2(vl.x,s)*1.5*dt);rot(AX,-aoa*.5*dt);if(EZ&&aoa>.25)rot(AX,-(aoa-.25)*2*dt);if(EZ&&M.ph==3&&M.fin)P.thr=Math.min(1,Math.max(.12,P.thr+(46-s)*.03*dt));
+ if(Math.abs(iR)<.05){eu.setFromQuaternion(q,'YXZ');if(Math.abs(eu.x)<1.2)rot(AZ,-eu.z*.5*dt)}}
+if(aoa>.32&&!P.ground&&sp>15)msg('⚠ STALL — chúc mũi xuống, tăng ga!',1200);
+if(!P.ground&&sp>15&&CUR.turb>.01){const tb=CUR.turb,tt=performance.now()/1000;P.v.y+=tb*5*(Math.sin(tt*2.1)*Math.sin(tt*.7+2)+.4*Math.sin(tt*5.3))*dt;P.v.x+=tb*3*Math.sin(tt*1.7+1)*dt;if(tb>.5)P.v.y-=(tb-.5)*3*dt;rot(AZ,tb*.4*Math.sin(tt*1.9+.5)*dt);rot(AX,tb*.15*Math.sin(tt*2.6)*dt)}
+q.normalize();P.pos.addScaledVector(P.v,dt);
+const ap=rwAt(P.pos.x,P.pos.z),rwy=ap>=0,gh=Math.max(H(P.pos.x,P.pos.z),0),g0=rwy?6.2:gh,hc=P.gear?2.2:1.6;
+P.wasG=P.ground;P.ground=0;
+M.ap=ap;{const agl=P.pos.y-g0-hc;if(EZ&&P.gear&&agl<35&&P.v.y<-2.2)P.v.y+=(-2.2-P.v.y)*Math.min(1,dt*3)}if(P.pos.y-g0-hc<=0){const vy=P.v.y;if(!P.wasG){M.td=vy;sfx(vy)}eu.setFromQuaternion(q,'YXZ');const sp2=Math.hypot(P.v.x,P.v.z);
+ if(gh<=.01&&!rwy&&!M.em)return crash('Rơi xuống nước');
+ if(!P.gear&&sp2>8&&!M.em)return crash('Hạ cánh không có càng');
+ if(vy<(M.em?-12:EZ?-15:-8))return crash('Chạm đất quá mạnh');
+ if(Math.abs(eu.z)>.8)return crash('Chạm đất khi nghiêng cánh');
+ if(!rwy&&(M.em?(sp2>75||slopeAt(P.pos.x,P.pos.z)>.3&&sp2>15):sp2>35))return crash('Đâm xuống địa hình');
+ P.ground=1;P.pos.y=g0+hc;if(P.v.y<0)P.v.y=0;
+ const h=Math.hypot(P.v.x,P.v.z),nh=Math.max(0,h-((P.brake?6-3*Math.min(1,CUR.rain):.35)+(rwy?0:2))*dt),n=Math.hypot(f.x,f.z)||1,sg=(P.v.x*f.x+P.v.z*f.z)>=0?1:-1;
+ P.v.x=sg*f.x/n*nh;P.v.z=sg*f.z/n*nh;
+ rot(AY,-iR*.5*Math.min(1,sq/8)*(sq<45?1:.3)*dt);
+ eu.setFromQuaternion(q,'YXZ');eu.z*=Math.max(0,1-6*dt);eu.x=Math.min(Math.max(eu.x,0),.3);if(sq<40&&Math.abs(iP)<.1)eu.x*=Math.max(0,1-1.5*dt);q.setFromEuler(eu)}}
+/* ---- đồng hồ ---- */
+const G=id=>{const c=$(id);c.width=c.height=128;return c.getContext('2d')},gA=G('asi'),gB=G('adi'),gC=G('alt'),gR=G('crpm');
+function dial(g,max,ns,mn,v,txt,lab){g.clearRect(0,0,128,128);g.fillStyle='#0c0c0c';g.beginPath();g.arc(64,64,62,0,7);g.fill();g.strokeStyle='#999';g.lineWidth=3;g.stroke();
+const A=x=>(-135+x/max*270)*Math.PI/180;g.fillStyle=g.strokeStyle='#fff';g.lineWidth=1.5;g.font='11px Arial';g.textAlign='center';g.textBaseline='middle';
+for(let x=0;x<=max+1e-6;x+=mn){const a=A(x),mj=Math.abs(x/ns-Math.round(x/ns))<1e-6,r1=mj?50:55;g.beginPath();g.moveTo(64+Math.sin(a)*r1,64-Math.cos(a)*r1);g.lineTo(64+Math.sin(a)*60,64-Math.cos(a)*60);g.stroke();if(mj)g.fillText(Math.round(x*10)/10,64+Math.sin(a)*40,64-Math.cos(a)*40)}
+g.font='9px Arial';g.fillText(lab,64,36);
+if(txt!==''){g.fillStyle='#000';g.fillRect(42,84,44,20);g.strokeStyle='#888';g.strokeRect(42,84,44,20);g.fillStyle='#fff';g.font='bold 14px Arial';g.fillText(txt,64,94)}
+const a=A(Math.min(Math.max(v,0),max));g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(64-Math.sin(a)*10,64+Math.cos(a)*10);g.lineTo(64+Math.sin(a)*52,64-Math.cos(a)*52);g.stroke();g.beginPath();g.arc(64,64,5,0,7);g.fillStyle='#aaa';g.fill()}
+function adi(g,p,r){g.clearRect(0,0,128,128);g.save();g.beginPath();g.arc(64,64,62,0,7);g.clip();g.translate(64,64);g.rotate(r);g.translate(0,p*70);
+g.fillStyle='#3a7fd0';g.fillRect(-200,-400,400,400);g.fillStyle='#6b4a2a';g.fillRect(-200,0,400,400);g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(-200,0);g.lineTo(200,0);
+for(let d=-3;d<=3;d++){if(!d)continue;const y=-d*10*Math.PI/180*70,w=d%2?10:20;g.moveTo(-w,y);g.lineTo(w,y)}g.stroke();g.restore();
+g.strokeStyle='#fc0';g.lineWidth=3;g.beginPath();g.moveTo(22,64);g.lineTo(52,64);g.lineTo(64,72);g.lineTo(76,64);g.lineTo(106,64);g.stroke();g.strokeStyle='#999';g.beginPath();g.arc(64,64,62,0,7);g.stroke()}
+function hud(){const e=eu.setFromQuaternion(P.q,'YXZ'),s=Math.max(-new V3(0,0,1).applyQuaternion(P.q.clone().invert()).dot(P.v)*-1,0),kt=Math.max(P.v.clone().sub(WIND).dot(new V3(0,0,-1).applyQuaternion(P.q)),0)*1.944,ft=(P.pos.y-8.4)*3.281;
+dial(gA,200,40,10,kt,Math.round(kt),'AIR SPEED');dial(gC,10,1,.5,(ft/100%10+10)%10,Math.round(ft),'ALT FT');dial(gR,7,1,.5,P.rpm,'','RPM x1000');adi(gB,e.x,e.z);
+document.querySelectorAll('.trk').forEach(t=>{t.firstChild.style.height=P.thr*100+'%';t.lastChild.style.bottom=P.thr*86+'%'});
+let hd=(-e.y*180/Math.PI+360)%360;$('hud').textContent='HDG '+String(Math.round(hd)).padStart(3,'0')+'°  VS '+Math.round(P.v.y*196.85)+' ft/min'+wxLine()}
+/* ---- camera & vòng lặp ---- */
+function cam(dt){if(mode){camG(dt);return}const q=P.q,p=P.pos,f=new V3(0,0,-1).applyQuaternion(q),u=new V3(0,1,0).applyQuaternion(q);plane.visible=view!=1;
+if(view==1){C.position.copy(p).addScaledVector(f,5).addScaledVector(u,1.7);C.quaternion.copy(q);C.up.set(0,1,0);return}
+const d=view==2?65:28,hh=view==2?14:7,t=p.clone().addScaledVector(f,-d).addScaledVector(u,hh);
+C.position.lerp(t,1-Math.exp(-dt*6));C.up.lerp(u,1-Math.exp(-dt*2)).normalize();C.lookAt(p.clone().addScaledVector(f,20));
+const g=Math.max(H(C.position.x,C.position.z),0)+3;if(C.position.y<g)C.position.y=g}
+let last=performance.now();reset();sync();
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;step(dt);if(mode)stepG(dt);modeU();plane.position.copy(P.pos);plane.quaternion.copy(P.q);
+props.forEach((p,i)=>p.rotation.z+=P.rpm*dt*(P.fail&&i==0?.3:4));L.forEach(l=>l.visible=!!lights[0]);strobe.visible=!!lights[1]&&t%1200<120;land.visible=!!lights[2];
+wx(dt);mis();drawMap();cam(dt);wxPost(dt);gpws(dt);aud(dt);lamp();cityU(dt);hud();R.render(S,C);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+/* ---- nạp city.js (đồ họa thành phố) ---- */
+(function(){const h=(location.hash||'').match(/q(\d)/);let q=h?+h[1]:2;if(!h){try{const v=localStorage.getItem('fs_q');if(v!==null)q=+v}catch(e){}}
+window.CITYQ=q;document.querySelectorAll('.qb').forEach(b=>{if(+b.dataset.q==q)b.style.outline='2px solid #4af';b.onpointerdown=e=>{e.stopPropagation();try{localStorage.setItem('fs_q',b.dataset.q)}catch(x){}location.hash='q'+b.dataset.q;location.reload()}});
+if(q>0&&!window.__cityInline){const sc=document.createElement('script');sc.src='city.js';sc.onerror=()=>msg('Không tải được city.js (để cùng thư mục với file HTML) — chơi không có thành phố',6000);document.body.appendChild(sc)}})();
+</script></body></html>

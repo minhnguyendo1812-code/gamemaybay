@@ -53,7 +53,6 @@ body.nopanel #joy,body.nopanel #rud{bottom:14px}
 #jk{position:absolute;width:42%;height:42%;left:29%;top:29%;border-radius:50%;background:rgba(255,255,255,.55);border:3px solid #fff}
 #rud{position:fixed;left:2vw;bottom:calc(min(10.5vw,26vh,85px)*1.95 + 12px);display:flex;gap:10px;z-index:5}
 #rud button{width:min(14vh,14vw,90px);height:min(14vh,14vw,90px);border-radius:50%;background:rgba(255,255,255,.2);border:3px solid rgba(255,255,255,.55);color:#fff;font-size:22px;padding:0}
-/* Overlays */
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:20;padding:20px;overflow:auto}
 .overlay.show{display:flex}
 .modePanel{background:linear-gradient(#1a2030,#0a1018);border:2px solid #4af;border-radius:14px;padding:22px 20px;max-width:640px;width:100%;text-align:center;box-shadow:0 0 40px rgba(68,170,255,.3)}
@@ -70,19 +69,16 @@ body.nopanel #joy,body.nopanel #rud{bottom:14px}
 .pbtn:hover{background:#354050}
 .pbtn.primary{background:#2a5fa0}
 .pbtn.primary:hover{background:#3a6fb0}
-/* Top bar */
 #topBar{position:fixed;top:3px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:11;align-items:center}
 #pauseBtn{background:rgba(20,30,45,.9);border:2px solid #4af;color:#fff;border-radius:8px;padding:4px 14px;font-size:16px;font-weight:bold;cursor:pointer}
 #pauseBtn.hidden{display:none}
 #coinHud{background:rgba(20,30,45,.9);border:2px solid #fc0;color:#fc0;border-radius:8px;padding:4px 12px;font-size:14px;font-weight:bold;min-width:70px;text-align:center}
 #shopBtn{background:rgba(20,30,45,.9);border:2px solid #4af;color:#fff;border-radius:8px;padding:4px 10px;font-size:16px;cursor:pointer}
 #shopBtn.hidden{display:none}
-/* Inventory */
 #inventory{position:fixed;top:44px;left:50%;transform:translateX(-50%);display:none;gap:6px;z-index:10}
 .invItem{width:48px;height:48px;background:rgba(20,30,45,.92);border:2px solid #4af;border-radius:10px;color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;font-family:inherit;transition:.1s;padding:0}
 .invItem:active{transform:scale(.92);background:#2a3a50}
 .invItem .cnt{position:absolute;bottom:-6px;right:-6px;background:#4af;color:#000;font-size:11px;font-weight:bold;border-radius:10px;padding:1px 6px;min-width:18px;text-align:center}
-/* Effects */
 #effects{position:fixed;top:60px;right:10px;display:flex;flex-direction:column;gap:4px;z-index:10;text-align:right;font-size:12px;pointer-events:none}
 .effect{background:rgba(20,30,45,.92);border:1px solid #fc0;border-radius:6px;padding:2px 8px;color:#fc0;font-weight:bold}
 </style></head><body>
@@ -124,7 +120,7 @@ body.nopanel #joy,body.nopanel #rud{bottom:14px}
 <div id="modeOverlay" class="overlay">
   <div class="modePanel">
     <h2>✈ CHỌN CHẾ ĐỘ CHƠI</h2>
-    <p class="sub">Mỗi chế độ có tiến trình riêng. Điểm kiếm được đều cộng vào 💰 Xu!</p>
+    <p class="sub">Mỗi chế độ có tiến trình riêng. Điểm kiếm được đều cộng vào 💰 Xu để mua vật phẩm!</p>
     <div class="modeGrid">
       <button class="modeBtn" data-mode="mission"><div class="mi">✈</div><div class="mn">Nhiệm vụ</div><div class="md">Chở khách giữa các sân bay</div></button>
       <button class="modeBtn" data-mode="search"><div class="mi">⭐</div><div class="mn">Tìm kiếm</div><div class="md">Tìm 30 ngôi sao ẩn khắp bản đồ</div></button>
@@ -149,7 +145,7 @@ body.nopanel #joy,body.nopanel #rud{bottom:14px}
 <div id="shopOverlay" class="overlay">
   <div class="modePanel">
     <h2>🛒 CỬA HÀNG VẬT PHẨM</h2>
-    <p class="sub">Xu hiện có: <b id="shopCoins" style="color:#fc0;font-size:16px">0</b></p>
+    <p class="sub">Xu hiện có: <b id="shopCoins" style="color:#fc0;font-size:16px">0</b> · Kiếm Xu bằng nhiệm vụ, sao, bí ẩn</p>
     <div id="shopGrid" class="modeGrid"></div>
     <button class="pbtn" id="shopClose" style="margin-top:14px">Đóng</button>
   </div>
@@ -158,33 +154,14 @@ body.nopanel #joy,body.nopanel #rud{bottom:14px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),T=THREE,V3=T.Vector3,Q=T.Quaternion;
-// NÂNG CẤP ĐỒ HỌA: Bật khử răng cưa, bật đổ bóng mềm, tông màu điện ảnh (ACESFilmic)
-const R=new T.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
-R.setPixelRatio(Math.min(devicePixelRatio,2));
-R.shadowMap.enabled = true;
-R.shadowMap.type = T.PCFSoftShadowMap; // Bóng đổ mềm mịn
-R.toneMapping = T.ACESFilmicToneMapping;
-R.toneMappingExposure = 1.1;
-R.outputEncoding = T.sRGBEncoding; // Màu sắc chuẩn
-
+const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
 R.domElement.style.cssText='position:fixed;inset:0';document.body.prepend(R.domElement);
-const S=new T.Scene();S.background=new T.Color(0x9fc7ea);S.fog=new T.Fog(0xb8d4ec,2500,20000); // Sương mù dày hơn chút tạo chiều sâu
+const S=new T.Scene();S.background=new T.Color(0x9fc7ea);S.fog=new T.Fog(0xb8d4ec,3000,22000);
 const C=new T.PerspectiveCamera(65,1,1,40000);
 function rs(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}
 addEventListener('resize',rs);rs();
-const hemi=new T.HemisphereLight(0xdfeeff,0x667755,0.8);S.add(hemi);
-// NÂNG CẤP ĐỒ HỌA: Ánh sáng mặt trời có đổ bóng
-const sun=new T.DirectionalLight(0xffffff,1.2);sun.position.set(2000,3000,1000);
-sun.castShadow = true; // Bật đổ bóng
-sun.shadow.mapSize.width = 2048;
-sun.shadow.mapSize.height = 2048;
-sun.shadow.camera.near = 10;
-sun.shadow.camera.far = 15000;
-const d = 6000; // Vùng đổ bóng
-sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
-sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
-S.add(sun); sun.target = new T.Object3D(); S.add(sun.target);
-
+const hemi=new T.HemisphereLight(0xdfeeff,0x667755,1);S.add(hemi);
+const sun=new T.DirectionalLight(0xffffff,.8);sun.position.set(2000,3000,1000);S.add(sun);
 const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
 const nz=(x,z)=>Math.sin(x*.0007+1)*Math.cos(z*.0009)*.5+Math.sin(x*.0019+z*.0013)*.3+Math.sin(z*.004-x*.003)*.15+Math.cos(x*.009+z*.007)*.05+Math.sin(x*.021+z*.017)*.03+Math.cos(x*.047-z*.039)*.015+Math.sin(x*.0031+z*.0059)*.04;
 const AP=[{n:'Sân bay Hà Nội',x:0,z:0},{n:'Sân bay Đà Nẵng',x:7000,z:-9000},{n:'Sân bay TP.HCM',x:-9000,z:-5000},{n:'Sân bay Hải Phòng',x:5000,z:8000},{n:'Sân bay Cam Ranh',x:11000,z:-1000},{n:'Sân bay Phú Quốc',x:-3000,z:-12500},{n:'Sân bay Đà Lạt',x:-11500,z:4500},{n:'Sân bay Cần Thơ',x:-1000,z:12500}];
@@ -196,45 +173,30 @@ const tg=new T.PlaneGeometry(30000,30000,360,360);tg.rotateX(-Math.PI/2);
 for(let i=0;i<p.count;i++){const h=H(p.getX(i),p.getZ(i));p.setY(i,h);
 const c=h<3?[.76,.7,.5]:h<350?[.22+h/1500,.45-h/2500,.2]:h<700?[.42,.38,.34]:[.93,.95,.97];const nv=.9+.2*Math.sin(p.getX(i)*.013)*Math.cos(p.getZ(i)*.011);col.set([c[0]*nv,c[1]*nv,c[2]*nv],i*3)}
 tg.setAttribute('color',new T.BufferAttribute(col,3));tg.computeVertexNormals()}
-// NÂNG CẤP ĐỒ HỌA: Địa hình đổ bóng
-const groundMesh = new T.Mesh(tg,new T.MeshStandardMaterial({vertexColors:true,roughness:0.8,metalness:0.1,map:(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#c8c8c8';g.fillRect(0,0,128,128);for(let i=0;i<4500;i++){const v=150+Math.random()*105|0;g.fillStyle='rgb('+v+','+v+','+v+')';g.fillRect(Math.random()*128,Math.random()*128,2+Math.random()*3,2+Math.random()*3)}const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(1500,1500);t.anisotropy=4;return t})()}));
-groundMesh.receiveShadow = true; S.add(groundMesh);
-
-const water=new T.Mesh(new T.PlaneGeometry(90000,90000).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x1a5a8a,roughness:0.1,metalness:0.8}));S.add(water);
-
+S.add(new T.Mesh(tg,new T.MeshLambertMaterial({vertexColors:true,map:(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#c8c8c8';g.fillRect(0,0,128,128);for(let i=0;i<4500;i++){const v=150+Math.random()*105|0;g.fillStyle='rgb('+v+','+v+','+v+')';g.fillRect(Math.random()*128,Math.random()*128,2+Math.random()*3,2+Math.random()*3)}const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(1500,1500);t.anisotropy=4;return t})()})));
+const water=new T.Mesh(new T.PlaneGeometry(90000,90000).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:0x2a6fa8}));S.add(water);
 {const c=document.createElement('canvas');c.width=128;c.height=1024;const g=c.getContext('2d');g.fillStyle='#333';g.fillRect(0,0,128,1024);g.fillStyle='#fff';
 for(let y=60;y<1000;y+=70)g.fillRect(61,y,6,34);g.fillRect(6,0,3,1024);g.fillRect(119,0,3,1024);
 for(let i=0;i<8;i++){g.fillRect(14+i*13,8,7,40);g.fillRect(14+i*13,976,7,40)}
-const rm=new T.MeshStandardMaterial({map:new T.CanvasTexture(c),roughness:0.9}),rg=new T.PlaneGeometry(50,1500).rotateX(-Math.PI/2),bm2=new T.MeshBasicMaterial({color:0xff8800}),tm=new T.MeshStandardMaterial({color:0xdddddd,roughness:0.5});
-for(const a of AP){const rw=new T.Mesh(rg,rm);rw.position.set(a.x,6.2,a.z);rw.receiveShadow=true;S.add(rw);const b=new T.Mesh(new T.CylinderGeometry(4,4,300,8),bm2);b.position.set(a.x+70,156,a.z);S.add(b);const tb=new T.Mesh(new T.BoxGeometry(80,20,50),tm);tb.position.set(a.x+110,16,a.z);tb.castShadow=true;S.add(tb)}}
-
+const rm=new T.MeshLambertMaterial({map:new T.CanvasTexture(c)}),rg=new T.PlaneGeometry(50,1500).rotateX(-Math.PI/2),bm2=new T.MeshBasicMaterial({color:0xff8800}),tm=new T.MeshLambertMaterial({color:0xdddddd});
+for(const a of AP){const rw=new T.Mesh(rg,rm);rw.position.set(a.x,6.2,a.z);S.add(rw);const b=new T.Mesh(new T.CylinderGeometry(4,4,300,8),bm2);b.position.set(a.x+70,156,a.z);S.add(b);const tb=new T.Mesh(new T.BoxGeometry(80,20,50),tm);tb.position.set(a.x+110,16,a.z);S.add(tb)}}
 let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
-// NÂNG CẤP: Cây cối nhận đổ bóng
-{const tr=new T.InstancedMesh(new T.ConeGeometry(7,24,5).translate(0,12,0),new T.MeshStandardMaterial({color:0x2d6a2d,roughness:1}),7000),m=new T.Matrix4();let n=0;
+{const tr=new T.InstancedMesh(new T.ConeGeometry(7,24,5).translate(0,12,0),new T.MeshLambertMaterial({color:0x2d6a2d}),7000),m=new T.Matrix4();let n=0;
 for(let k=0;k<70000&&n<7000;k++){const x=(rnd()-.5)*28000,z=(rnd()-.5)*28000,h=H(x,z);if(h>12&&h<500&&Math.hypot(x,z)>1600){m.setPosition(x,h,z);tr.setMatrixAt(n++,m)}}
-tr.count=n;tr.castShadow=true;tr.receiveShadow=true;tr.frustumCulled=false;S.add(tr)}
-
-// NÂNG CẤP: Mây nhìn thực tế hơn (Dùng Texture thay vì khối cầu)
-const cloudTex = (()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');const grd=g.createRadialGradient(128,128,20,128,128,128);grd.addColorStop(0,'rgba(255,255,255,1)');grd.addColorStop(0.5,'rgba(255,255,255,0.8)');grd.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=grd;g.fillRect(0,0,256,256);return new T.CanvasTexture(c)})();
-{const cm=new T.SpriteMaterial({map:cloudTex,transparent:true,opacity:0.8,depthWrite:false,color:0xffffff});
-for(let i=0;i<150;i++){const c=new T.Sprite(cm);c.scale.set(1000+rnd()*1500,600+rnd()*800,1);c.position.set((rnd()-.5)*35000,2000+rnd()*1500,(rnd()-.5)*35000);S.add(c)}}
-
-// NÂNG CẤP MÁY BAY: Dùng vật liệu bóng loáng, nhận đổ bóng
-const plane=new T.Group(),mat=(c)=>new T.MeshStandardMaterial({color:c,roughness:0.4,metalness:0.3}),add=(g,m,x,y,z,p=plane)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o};
-// Thân máy bay
-add(new T.CylinderGeometry(1.7,1.3,24,16).rotateX(Math.PI/2),mat(0xf8f8f8),0,0,0);
-add(new T.SphereGeometry(1.7,16,12),mat(0xf8f8f8),0,0,-12);
-// Kính buồng lái (trong suốt)
-add(new T.SphereGeometry(1.5,16,12,0,Math.PI*2,0,Math.PI/2),new T.MeshStandardMaterial({color:0x111122,roughness:0.1,metalness:0.9,transparent:true,opacity:0.8}),0,.8,-11.2);
-// Cánh và đuôi
-add(new T.BoxGeometry(34,.4,4.5),mat(0xe0e0e0),0,1.4,0);
-add(new T.BoxGeometry(.4,6,3.8),mat(0x1a3a8a),0,3.8,10.3);
-add(new T.BoxGeometry(10,.3,2.5),mat(0xe0e0e0),0,6.8,10.8);
-// Động cơ
-const props=[];for(const sx of[-7,7]){add(new T.CylinderGeometry(.9,.9,7,12).rotateX(Math.PI/2),mat(0xcccccc),sx,.8,-1.5);
-const pg=new T.Group();pg.position.set(sx,.8,-5.2);add(new T.BoxGeometry(.4,7.5,.15),mat(0x111111),0,0,0,pg);add(new T.BoxGeometry(7.5,.4,.15),mat(0x111111),0,0,0,pg);plane.add(pg);props.push(pg)}
-const navLights=[add(new T.SphereGeometry(.5),new T.MeshBasicMaterial({color:0xff2222}),-17,1.4,0),add(new T.SphereGeometry(.5),new T.MeshBasicMaterial({color:0x22ff22}),17,1.4,0)],
- strobeLight=add(new T.SphereGeometry(.6),new T.MeshBasicMaterial({color:0xffffff}),0,7.1,10.8),landLight=add(new T.SphereGeometry(.7),new T.MeshBasicMaterial({color:0xffffcc}),0,-.6,-9);
+tr.count=n;tr.frustumCulled=false;S.add(tr)}
+{const cm=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85});for(let i=0;i<60;i++){const c=new T.Mesh(new T.SphereGeometry(1,8,6),cm);c.scale.set(250+rnd()*400,60+rnd()*60,200+rnd()*300);c.position.set((rnd()-.5)*28000,1400+rnd()*1400,(rnd()-.5)*28000);S.add(c)}}
+const plane=new T.Group(),mat=(c)=>new T.MeshLambertMaterial({color:c}),add=(g,m,x,y,z,p=plane)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o};
+add(new T.CylinderGeometry(1.7,1.3,24,12).rotateX(Math.PI/2),mat(0xf2f2f2),0,0,0);
+add(new T.SphereGeometry(1.7,12,8),mat(0xf2f2f2),0,0,-12);
+add(new T.BoxGeometry(2.4,.7,1.2),mat(0x111122),0,.9,-11.2);
+add(new T.BoxGeometry(3.45,.3,24.2),mat(0x1a3a8a),0,-.2,0);
+add(new T.BoxGeometry(32,.4,4),mat(0xe8e8e8),0,1.4,0);
+add(new T.BoxGeometry(.4,5.5,3.5),mat(0x1a3a8a),0,3.6,10.3);
+add(new T.BoxGeometry(9,.3,2.2),mat(0xe8e8e8),0,6.3,10.8);
+const props=[];for(const sx of[-6,6]){add(new T.CylinderGeometry(.8,.8,6,10).rotateX(Math.PI/2),mat(0xdddddd),sx,.8,-1.5);
+const pg=new T.Group();pg.position.set(sx,.8,-4.7);add(new T.BoxGeometry(.4,7,.15),mat(0x111111),0,0,0,pg);add(new T.BoxGeometry(7,.4,.15),mat(0x111111),0,0,0,pg);plane.add(pg);props.push(pg)}
+const navLights=[add(new T.SphereGeometry(.5),new T.MeshBasicMaterial({color:0xff2222}),-16,1.4,0),add(new T.SphereGeometry(.5),new T.MeshBasicMaterial({color:0x22ff22}),16,1.4,0)],
+ strobeLight=add(new T.SphereGeometry(.6),new T.MeshBasicMaterial({color:0xffffff}),0,6.9,10.8),landLight=add(new T.SphereGeometry(.7),new T.MeshBasicMaterial({color:0xffffcc}),0,-.6,-9);
 const gearG=new T.Group();plane.add(gearG);
 for(const[x,z]of[[0,-8],[-4.5,1.5],[4.5,1.5]]){add(new T.CylinderGeometry(.6,.6,.5,12).rotateZ(Math.PI/2),mat(0x111111),x,-1.6,z,gearG);add(new T.BoxGeometry(.15,1.3,.15),mat(0x888888),x,-.9,z,gearG)}
 S.add(plane);
@@ -331,12 +293,8 @@ WIND.x+=(-Math.sin(wd)*sp-WIND.x)*kw;WIND.z+=(Math.cos(wd)*sp-WIND.z)*kw;
 const an=W.t/1440*6.2832,el=-Math.cos(an),dk=Math.min(1,Math.max(0,(el+.12)/.35)),du=Math.max(0,1-Math.abs(el)/.25)*.6*(1-CUR.oc),oc=CUR.oc*.85,gr=.25+.75*dk,dayC=[.62,.78,.92],niC=[.02,.03,.1],duC=[.95,.55,.3];
 const c=[0,1,2].map(i=>{let v=niC[i]+(dayC[i]-niC[i])*dk;v+=(duC[i]-v)*du;v+=(.55*gr-v)*oc;return Math.min(1,v+CUR.fl*.8)});
 S.background.setRGB(c[0],c[1],c[2]);S.fog.color.copy(S.background);S.fog.far=Math.max(900,22000*CUR.vis);S.fog.near=Math.max(20,2800*CUR.vis*CUR.vis);
-hemi.intensity=(.3+.7*dk)*(1-.35*CUR.oc)+CUR.fl*1.5;sun.intensity=1.2*dk*(1-.75*CUR.oc)+CUR.fl*.8;
-W.dr.set(Math.sin(an),el,.35).normalize();sun.position.copy(W.dr).multiplyScalar(3000);W.dk=dk;W.el=el;
-// NÂNG CẤP: Cập nhật vị trí đổ bóng của mặt trời theo máy bay
-sun.position.copy(P.pos).addScaledVector(W.dr, 3000);
-sun.target.position.copy(P.pos);
-}
+hemi.intensity=(.3+.7*dk)*(1-.35*CUR.oc)+CUR.fl*1.5;sun.intensity=.9*dk*(1-.75*CUR.oc)+CUR.fl*.8;
+W.dr.set(Math.sin(an),el,.35).normalize();sun.position.copy(W.dr).multiplyScalar(3000);W.dk=dk;W.el=el}
 function wxPost(dt){const dr=W.dr,dk=W.dk,cp=C.position;
 sunM.position.copy(cp).addScaledVector(dr,25000);sunM.visible=W.el>-.05&&CUR.oc<.85;
 moonM.position.copy(cp).addScaledVector(dr,-25000);moonM.visible=W.el<.05&&CUR.oc<.85;
@@ -375,65 +333,18 @@ MYSTERIES.forEach(m=>{const g=new T.Group();g.position.set(m.x,m.y,m.z);
 const core=new T.Mesh(new T.IcosahedronGeometry(16,1),new T.MeshBasicMaterial({color:0xff44ff,fog:false}));
 const glow=new T.Mesh(new T.SphereGeometry(45,10,8),new T.MeshBasicMaterial({color:0xff44ff,transparent:true,opacity:.25,fog:false}));
 g.add(core,glow);g.visible=false;S.add(g);mysteryMeshes.push(g)});
-
-// NÂNG CẤP XE CỘ: Bo góc mượt hơn, thêm kính, đèn pha, ống xả
 let carOn=0,camSnapF=0,lastKey='';const U={pos:new V3(),hd:0,v:0},carObj=new T.Group(),manObj=new T.Group();
-const carMat = (c)=>new T.MeshStandardMaterial({color:c,roughness:0.2,metalness:0.8});
-{const bk=new T.MeshStandardMaterial({color:0x111111,roughness:0.9});
-// Thân xe (dùng hình hộp bo tròn giả lập)
-add(new T.BoxGeometry(1.9,.6,4.2),carMat(0x0077ff),0,.65,0,carObj);
-add(new T.BoxGeometry(1.6,.5,2.2),carMat(0x111822),0,1.15,-.2,carObj); // Khoang kính
-// Đèn pha & Đuôi
-add(new T.BoxGeometry(1.6,.15,.1),new T.MeshBasicMaterial({color:0xffffff}),0,.7,-2.1,carObj);
-add(new T.BoxGeometry(1.7,.15,.1),new T.MeshBasicMaterial({color:0xff0000}),0,.7,2.1,carObj);
-// Bánh xe
-for(const[x,z]of[[-.95,1.3],[.95,1.3],[-.95,-1.3],[.95,-1.3]])add(new T.CylinderGeometry(.38,.38,.3,16).rotateZ(Math.PI/2),bk,x,.38,z,carObj);
-// Người đi bộ
+{const bk=new T.MeshLambertMaterial({color:0x111111});add(new T.BoxGeometry(1.9,.7,4.4),mat(0xd22),0,.7,0,carObj);add(new T.BoxGeometry(1.7,.6,2.2),mat(0x223344),0,1.3,-.2,carObj);
+for(const[x,z]of[[-.95,1.4],[.95,1.4],[-.95,-1.4],[.95,-1.4]])add(new T.CylinderGeometry(.38,.38,.3,10).rotateZ(Math.PI/2),bk,x,.38,z,carObj);
 add(new T.BoxGeometry(.5,.7,.3),mat(0x2a4d9a),0,1.15,0,manObj);add(new T.BoxGeometry(.4,.8,.3),mat(0x333344),0,.4,0,manObj);add(new T.SphereGeometry(.22,8,6),mat(0xe0b090),0,1.75,0,manObj);
-carObj.visible=manObj.visible=false;
-carObj.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-manObj.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-S.add(carObj,manObj)}
-
-// NÂNG CẤP: Hiệu ứng Khói bụi (Dust Particles)
-const dustGeo = new T.BufferGeometry();
-const dustCount = 50;
-const dustPos = new Float32Array(dustCount * 3);
-dustGeo.setAttribute('position', new T.BufferAttribute(dustPos, 3));
-const dustMat = new T.PointsMaterial({ color: 0xaaaaaa, size: 1.5, transparent: true, opacity: 0.6, depthWrite: false });
-const dustSys = new T.Points(dustGeo, dustMat);
-S.add(dustSys);
-let dustIdx = 0;
-function spawnDust(x, y, z) {
-    dustPos[dustIdx*3] = x;
-    dustPos[dustIdx*3+1] = y;
-    dustPos[dustIdx*3+2] = z;
-    dustIdx = (dustIdx + 1) % dustCount;
-    dustGeo.attributes.position.needsUpdate = true;
-}
-
+carObj.visible=manObj.visible=false;S.add(carObj,manObj)}
 const gy=(x,z)=>Math.max(H(x,z),0);
-function stepG(dt){const iP=Math.max(-1,Math.min(1,Y.y+J.y+(K.KeyS?1:0)-(K.KeyW?1:0))),iR=Math.max(-1,Math.min(1,Y.x+J.x+(K.KeyD?1:0)-(K.KeyA?1:0))),car=mode==1,ms=car?32:(K.ShiftLeft?6:3.2),fw=-iP;
+function stepG(dt){const iP=Math.max(-1,Math.min(1,Y.y+J.y+(K.KeyS?1:0)-(K.KeyW?1:0))),iR=Math.max(-1,Math.min(1,Y.x+J.x+(K.KeyD?1:0)-(K.KeyA?1:0))),car=mode==1,ms=car?28:(K.ShiftLeft?6:3.2),fw=-iP;
 if(car){U.v+=(fw*ms-U.v)*Math.min(1,dt*1.2);U.hd-=iR*1.6*dt*Math.min(1,Math.abs(U.v)/6)*(U.v<0?-1:1)}else{U.hd-=iR*2.2*dt;U.v=fw*ms}
 const fx=-Math.sin(U.hd),fz=-Math.cos(U.hd),ok=(x,z)=>H(x,z)>.3&&!cityBlock(x,z);let nx=U.pos.x+fx*U.v*dt,nz=U.pos.z+fz*U.v*dt;
 if(ok(nx,nz)){U.pos.x=nx;U.pos.z=nz}else if(ok(nx,U.pos.z))U.pos.x=nx;else if(ok(U.pos.x,nz))U.pos.z=nz;else U.v=0;
-U.pos.y=gy(U.pos.x,U.pos.z)+(car?.1:0);const o=car?carObj:manObj;o.position.copy(U.pos);o.rotation.y=U.hd;
-
-// Bắn khói bụi khi lái xe
-if(car && Math.abs(U.v) > 5 && Math.random() < 0.5) {
-    spawnDust(U.pos.x + fx*2, U.pos.y, U.pos.z + fz*2);
-}
-}
-// Cập nhật hạt bụi
-function updateDust(dt) {
-    for(let i=0; i<dustCount; i++) {
-        dustPos[i*3+1] -= dt * 2; // Bụi bay lên
-        dustMat.opacity = Math.max(0, dustMat.opacity - dt*0.5);
-    }
-    dustGeo.attributes.position.needsUpdate = true;
-}
-
-function camG(dt){plane.visible=true;const f=new V3(-Math.sin(U.hd),0,-Math.cos(U.hd)),d=mode==1?8:5,t=U.pos.clone().addScaledVector(f,-d);t.y+=mode==1?3.5:2.4;
+U.pos.y=gy(U.pos.x,U.pos.z)+(car?.1:0);const o=car?carObj:manObj;o.position.copy(U.pos);o.rotation.y=U.hd}
+function camG(dt){plane.visible=true;const f=new V3(-Math.sin(U.hd),0,-Math.cos(U.hd)),d=mode==1?10:5,t=U.pos.clone().addScaledVector(f,-d);t.y+=mode==1?4.2:2.4;
 if(camSnapF){C.position.copy(t);camSnapF=0}else C.position.lerp(t,1-Math.exp(-dt*7));C.up.set(0,1,0);C.lookAt(U.pos.x+f.x*8,U.pos.y+1.2,U.pos.z+f.z*8);const g=gy(C.position.x,C.position.z)+1.5;if(C.position.y<g)C.position.y=g}
 const AC2=document.createElement('div');AC2.id='acts';document.body.appendChild(AC2);
 const mkB=fn=>{const b=document.createElement('button');b.className='sb';b.style.cssText='font-size:13px;padding:7px 12px;display:none';b.onpointerdown=e=>{e.stopPropagation();fn()};AC2.appendChild(b);return b};
@@ -448,7 +359,8 @@ const bX=mkB(exitPlane),bB=mkB(boardPlane),bC=mkB(carAct),bL=mkB(leaveCar),bM=mk
 function modeU(){const pp=mode?U.pos:P.pos;let nd=1e9;AP.forEach(a=>{nd=Math.min(nd,Math.hypot(a.x-pp.x,a.z-pp.z))});
 const gs=Math.hypot(P.v.x,P.v.z),dP=Math.hypot(U.pos.x-P.pos.x,U.pos.z-P.pos.z),dC=Math.hypot(U.pos.x-carObj.position.x,U.pos.z-carObj.position.z);
 const canAccept=(gameMode==='mission'&&!M.act)||gameMode==='free';
-const st={x:mode==0&&P.ground&&gs<2&&!M.act&&!P.crash,b:mode>0&&dP<(mode==1?40:25),c:mode==2?(carOn&&dC<15?'Lên xe':nd<600?'Thuê xe':''):'',l:mode==1,m:canAccept&&nd<2500&&!P.crash};
+// Đã sửa: Bỏ điều kiện nd<600, cho phép thuê xe ở mọi nơi
+const st={x:mode==0&&P.ground&&gs<2&&!M.act&&!P.crash,b:mode>0&&dP<(mode==1?40:25),c:mode==2?(carOn&&dC<15?'Lên xe':'Thuê xe'):'',l:mode==1,m:canAccept&&nd<2500&&!P.crash};
 manObj.visible=mode==2;if(mode==1)carObj.visible=true;document.body.classList.toggle('gnd',mode!=0);
 const key=JSON.stringify(st);if(key==lastKey)return;lastKey=key;
 bX.style.display=st.x?'':'none';bB.style.display=st.b?'':'none';bC.style.display=st.c?'':'none';bC.textContent='🚗 '+st.c;bL.style.display=st.l?'':'none';bM.style.display=st.m?'':'none'}
@@ -474,7 +386,7 @@ ramp(AU.rain.g.gain,Math.min(.16,CUR.rain*.1));ramp(AU.roll.g.gain,P.ground&&!P.
 const e=AU.e,r=P.rpm,fz=P.fail?1+.06*Math.sin(performance.now()/60):1;
 ramp(e.o1.frequency,(45+r*15)*fz,.08);ramp(e.o2.frequency,(45+r*15)*1.5*fz,.08);ramp(e.f.frequency,300+r*60);ramp(e.g.gain,P.crash?0:Math.min(.12,r*.014));
 if(P.crash&&!AU.cr){AU.cr=1;boom()}if(!P.crash)AU.cr=0}
-function cityU(){}function cityBlock(){return false}
+function cityU(){}function cityBlock(){return false}function cityH(){return 0}
 let modeUIH='';
 const spot=new T.SpotLight(0xfff4d8,0,3500,.6,.5,1);S.add(spot,spot.target);
 function lamp(){const f=new V3(0,0,-1).applyQuaternion(P.q),on=(lights[2]||W.dk<.5)&&!P.crash;spot.intensity=on?2.6:0;spot.position.copy(P.pos).addScaledVector(f,12);spot.target.position.copy(P.pos).addScaledVector(f,400);spot.target.position.y-=45;landLight.visible=!!on}
@@ -635,6 +547,12 @@ if(!P.ground&&s>10){rot(AY,-Math.atan2(vl.x,s)*1.5*dt);rot(AX,-aoa*.5*dt);if(EZ&
 if(aoa>.32&&!P.ground&&sp>15)msg('⚠ STALL!',1200);
 if(!P.ground&&sp>15&&CUR.turb>.01){const tb=CUR.turb,tt=performance.now()/1000;P.v.y+=tb*5*(Math.sin(tt*2.1)*Math.sin(tt*.7+2)+.4*Math.sin(tt*5.3))*dt;P.v.x+=tb*3*Math.sin(tt*1.7+1)*dt;if(tb>.5)P.v.y-=(tb-.5)*3*dt;rot(AZ,tb*.4*Math.sin(tt*1.9+.5)*dt);rot(AX,tb*.15*Math.sin(tt*2.6)*dt)}
 q.normalize();P.pos.addScaledVector(P.v,dt);
+
+// === VA CHẠM TÒA NHÀ ===
+if(!P.ground && P.pos.y < cityH(P.pos.x, P.pos.z) + 5) {
+    return crash('Đâm vào tòa nhà');
+}
+
 const ap=rwAt(P.pos.x,P.pos.z),rwy=ap>=0,gh=Math.max(H(P.pos.x,P.pos.z),0),g0=rwy?6.2:gh,hc=P.gear?2.2:1.6;
 P.wasG=P.ground;P.ground=0;M.ap=ap;{const agl=P.pos.y-g0-hc;if(EZ&&P.gear&&agl<35&&P.v.y<-2.2)P.v.y+=(-2.2-P.v.y)*Math.min(1,dt*3)}
 if(P.pos.y-g0-hc<=0){const vy=P.v.y;if(!P.wasG){M.td=vy;sfx(vy)}eu.setFromQuaternion(q,'YXZ');const sp2=Math.hypot(P.v.x,P.v.z);
@@ -672,7 +590,7 @@ let last=performance.now();reset();sync();showSt();
 function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;
 plane.position.copy(P.pos);plane.quaternion.copy(P.q);
 if(paused||!gameMode){R.render(S,C);requestAnimationFrame(loop);return}
-step(dt);if(mode)stepG(dt);updateDust(dt);modeU();
+step(dt);if(mode)stepG(dt);modeU();
 props.forEach((p,i)=>p.rotation.z+=P.rpm*dt*(P.fail&&i==0?.3:4));navLights.forEach(l=>l.visible=!!lights[0]);strobeLight.visible=!!lights[1]&&t%1200<120;
 wx(dt);modeUpdate(dt);drawMap();cam(dt);wxPost(dt);gpws(dt);aud(dt);lamp();cityU(dt);hud();R.render(S,C);requestAnimationFrame(loop)}
 requestAnimationFrame(loop);

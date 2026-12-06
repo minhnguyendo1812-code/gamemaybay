@@ -72,7 +72,7 @@ function city(cx,cz,half,hMax,ax){
                 const w=15+R()*10,h=8+R()*12;
                 const x2=x+(R()-.5)*80,z2=z+(R()-.5)*80;
                 houses.push([x2,6.0,z2,w,h,w]);
-                hit.push([x2,z2,w,w]);
+                hit.push([x2,z2,w,w,h+5]); // Thêm chiều cao cho va chạm
             }
             if(Q>1&&R()<0.8)trees.push([x+(R()-.5)*130,z+(R()-.5)*130,3.5]);
             continue;
@@ -96,12 +96,13 @@ function city(cx,cz,half,hMax,ax){
                 // Cột ăng ten
                 roofs.push([x,24.0+h3,z,1.5,15,1.5]);
             }
-            hit.push([x,z,w,w*0.9]);
+            let maxH = 24.0 + h3 + 15;
+            hit.push([x,z,w,w*0.9,maxH]); // Thêm chiều cao
         } else {
             const h=15+R()*30;
             blds.push([x,6.0,z,w,h,w*0.9,0]);
             roofs.push([x,6.0+h,z,w*0.95,1.5,w*0.85]);
-            hit.push([x,z,w,w*0.9]);
+            hit.push([x,z,w,w*0.9,6.0+h]); // Thêm chiều cao
         }
     }
 }
@@ -238,6 +239,19 @@ window.cityBlock=(x,z)=>{
     if(!l)return false;
     for(const h of l)if(Math.abs(x-h[0])<h[2]/2+1&&Math.abs(z-h[1])<h[3]/2+1)return true;
     return false;
+};
+
+// Hàm mới: Trả về độ cao của tòa nhà tại (x, z)
+window.cityH=(x,z)=>{
+    const l=GR[Math.floor(x/100)+','+Math.floor(z/100)];
+    if(!l)return 0;
+    let maxY=0;
+    for(const h of l){
+        if(Math.abs(x-h[0])<h[2]/2 && Math.abs(z-h[1])<h[3]/2){
+            maxY = Math.max(maxY, h[4] || 100); // h[4] là chiều cao lưu trong mảng hit
+        }
+    }
+    return maxY;
 };
 
 // --- CẬP NHẬT MỖI FRAME ---
